@@ -72,8 +72,8 @@ function show(p){
     return`<div class="card">${cs.length>1?`<h3>${esc(c.t)}</h3>`:""}
       <div class="big ${s<=0?"zero":""}"><span>${s<0?"Saldo a favor":"Saldo pendiente"}</span><b>${s<=0&&s>-1?"Al día ✓":money(Math.abs(s))}</b></div>
       ${c.nota?`<p class="muted">${esc(c.nota)}</p>`:""}
-      <div><h3 style="font-size:1rem;margin-bottom:4px">Abonos</h3>${c.abonos.length?c.abonos.slice().sort(by).map(a=>`<div class="ln"><span>${esc(a.d||"Abono")}<span class="d">${fL(a.f)}${a.por?" · recibió "+esc(a.por):""}</span></span><b class="pay">−${money(a.m)}</b></div>`).join(""):'<p class="muted">Sin abonos todavía.</p>'}</div>
-      <div><h3 style="font-size:1rem;margin-bottom:4px">Cargos</h3>${c.cargos.slice().sort(by).map(x=>`<div class="ln"><span>${esc(x.d||"Cargo")}<span class="d">${fL(x.f)}</span></span><b>${money(x.m)}</b></div>`).join("")||'<p class="muted">Sin cargos.</p>'}</div>
+      <div><h3 style="font-size:1rem;margin-bottom:4px">Estado de cuenta</h3>${(()=>{let run=0;const mv=[...c.cargos.map(x=>({f:x.f,d:x.d||"Cargo",m:+x.m||0,o:0})),...c.abonos.map(a=>({f:a.f,d:a.d||"Abono",m:-(+a.m||0),o:1,por:a.por}))].sort((x,y)=>String(x.f).localeCompare(String(y.f))||x.o-y.o);
+        return mv.length?mv.map(x=>{run+=x.m;return`<div class="ln"><span>${esc(x.d)}<span class="d">${fL(x.f)}${x.por?" · recibió "+esc(x.por):""} · saldo ${money(run)}</span></span><b class="${x.o?"pay":""}">${x.o?"−"+money(-x.m):money(x.m)}</b></div>`}).reverse().join(""):'<p class="muted">Sin movimientos.</p>'})()}</div>
       <p class="muted">Total cargos ${money(t)} · Total abonado ${money(ab)}</p></div>`}).join("");
   $("out").innerHTML=`<div class="card" style="flex-direction:row;justify-content:space-between;align-items:center"><div><h2>Hola ${esc(String(p.n||"").split(/\s+/)[0])}</h2><p class="muted">Actualizado el ${new Date(p.act).toLocaleString("es-CR",{dateStyle:"medium",timeStyle:"short"})}</p></div><button class="btn ghost" id="x">Salir</button></div>`+
     (cs.length>1?`<div class="card"><div class="big ${tot<=0?"zero":""}"><span>Saldo total de tus ${cs.length} cuentas</span><b>${tot<=0?"Al día ✓":money(tot)}</b></div></div>`:"")+html;
@@ -83,4 +83,3 @@ function show(p){
 </script>
 </body>
 </html>
-
