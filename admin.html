@@ -294,7 +294,7 @@ function codeForTel(t,except){const x=tel8(t);if(!x)return null;const o=allC().f
 $("newC").onclick=()=>{const c={id:"c"+uid(),n:"",tel:"",ced:"",nota:"",code:newCode(),cargos:[],abonos:[],creado:today(),por:ME.n||ME.u};if(isAdm()||DIRECT()){c.cre=ME.u;c.mt=Date.now();if(!isAdm())c._nv=1;DB.clientes.push(c);saveDraft()}else{c._p=true;PCLI.push(c);savePend()}cur=c;renderList();renderEditor();$("layout").classList.add("editing");window.scrollTo(0,0);setTimeout(()=>$("eN")&&$("eN").focus(),30)};
 
 // ---------- Recibo por WhatsApp
-const TPL_DEF="Hola {nombre}, recibimos tu abono de {abono} el {fecha} ({descripcion}). Lo recibió: {cobrador}.\nTu saldo ahora es {saldo}.\nConsulta tu cuenta aquí: {enlace}\n(entra con tu número de teléfono y tu código {codigo})";
+const TPL_DEF="Hola {nombre}, recibimos tu abono de {abono} el {fecha} ({descripcion}). Lo recibió: {cobrador}.\nTu saldo ahora es {saldo}.\nGracias por tu pago.";
 function recibo(c,a){
   const nom=String(c.n||"").trim().split(/\s+/)[0]||"";
   const msg=(sget(localStorage,TPLK)||TPL_DEF).replace(/\{nombre\}/g,nom).replace(/\{abono\}/g,money(a.m)).replace(/\{fecha\}/g,fL(a.f)).replace(/\{descripcion\}/g,a.d||"abono").replace(/\{cobrador\}/g,a.por||"").replace(/\{saldo\}/g,money(Math.max(0,totals(c).s))).replace(/\{enlace\}/g,site()+"/#"+c.code).replace(/\{codigo\}/g,c.code);
@@ -319,9 +319,6 @@ function renderEditor(){
     <div><label for="eT">Teléfono (WhatsApp)</label><input id="eT" value="${esc(c.tel)}" inputmode="tel" placeholder="8888 8888" ${ro}></div>
     <div><label for="eC">Cédula (opcional)</label><input id="eC" value="${esc(c.ced)}" inputmode="numeric" ${ro}></div>
   </div>
-  <div><label>Para ver su saldo, el cliente entra con su teléfono y este código</label>
-    <div class="codebox"><code>${esc(c.code)}</code><button class="btn small" id="eCopy">📋 Copiar</button><button class="btn ok small" id="eSend">Enviar por WhatsApp</button>${A?'<button class="btn ghost small" id="eNew">Cambiar código</button>':""}</div>
-    ${A?`<p class="muted" style="margin-top:6px">Todas las cuentas con el mismo teléfono comparten el código, así el cliente ve todos sus saldos juntos. Si el cliente pierde el código o lo comparte, toca <b>Cambiar código</b> y publica.</p>`:""}</div>
   <div class="kpis"><div class="kpi"><span>Cargos</span><b>${money(t)}</b></div><div class="kpi"><span>Abonado</span><b>${money(p)}</b></div><div class="kpi big ${s<=0?"zero":""}"><span>${s<0?"Saldo a favor":"Saldo pendiente"}</span><b>${s<=0&&s>-1?"Al día":money(Math.abs(s))}</b></div></div>
   <div><h3>📄 Estado de cuenta <span class="muted" style="font-weight:400">(el saldo baja con cada abono)</span></h3>
    <div class="scroll led" style="max-height:none"><table class="tbl"><tr><th>Fecha</th><th>Descripción</th><th>Recibió</th><th class="n">Cargo</th><th class="n">Abono</th><th class="n">Saldo</th></tr>${led.length?led.map(m=>`<tr class="${m.o?"ab":"car"}"><td>${fL(m.f)}</td><td>${esc(m.d)}${m.pend?'<span class="pendtag">por enviar</span>':""}</td><td>${esc(m.por||"")}</td><td class="n m">${m.car?money(m.car):""}</td><td class="n m">${m.ab?"−"+money(m.ab):""}</td><td class="n s">${money(m.s)}</td></tr>`).join("")+`<tr><td colspan="3"><b>Totales</b></td><td class="n"><b>${money(t)}</b></td><td class="n"><b>−${money(p)}</b></td><td class="n"><b>${money(s)}</b></td></tr>`:'<tr><td class="muted" style="padding:12px">Sin movimientos todavía.</td></tr>'}</table></div>
@@ -338,19 +335,15 @@ function renderEditor(){
   $("eEC").onclick=()=>{const l=[["Fecha","Descripción","Recibió","Cargo","Abono","Saldo"]].concat(led.map(m=>[fL(m.f),m.d,m.por||"",m.car||"",m.ab||"",m.s]));download("estado-"+String(c.n||"cliente").replace(/\W+/g,"-")+"-"+today()+".csv",csv(l),"text/csv")};
   $("eECw").onclick=()=>{const tt=tel8(c.tel);if(!tt)return toast("Este cliente no tiene teléfono");
     const ult=led.slice(-8).map(m=>`${fL(m.f)} ${m.d}: ${m.car?"+"+money(m.car):"−"+money(m.ab)} → saldo ${money(m.s)}`).join("\n");
-    const msg=`Hola ${String(c.n||"").split(/\s+/)[0]}, este es tu estado de cuenta en ${DB.neg||"nuestro negocio"}:\n\n${ult}\n\nTotal compras: ${money(t)}\nTotal abonado: ${money(p)}\nSaldo actual: ${money(Math.max(0,s))}\n\nConsulta tu cuenta: ${site()}/#${c.code}`;
+    const msg=`Hola ${String(c.n||"").split(/\s+/)[0]}, este es tu estado de cuenta en ${DB.neg||"nuestro negocio"}:\n\n${ult}\n\nTotal compras: ${money(t)}\nTotal abonado: ${money(p)}\nSaldo actual: ${money(Math.max(0,s))}\n\nGracias por tu pago.`;
     window.open("https://wa.me/506"+tt+"?text="+encodeURIComponent(msg),"_blank","noopener")};
   $("eBack").onclick=()=>{$("layout").classList.remove("editing");window.scrollTo(0,0)};
-  $("eCopy").onclick=()=>copy(c.code,"Código copiado");
-  $("eSend").onclick=()=>{const tt=tel8(c.tel);if(!tt)return toast("Primero escribe el teléfono del cliente");
-    const msg=`Hola${c.n?" "+c.n.trim().split(/\s+/)[0]:""}, en ${DB.neg||"nuestro negocio"} ya puedes ver tu saldo y tus abonos aquí:\n${site()}/#${c.code}\n\nEntra con tu número de teléfono y tu código: ${c.code}\nNo compartas tu código con nadie.`;
-    window.open("https://wa.me/506"+tt+"?text="+encodeURIComponent(msg),"_blank","noopener");if(dirty&&A)toast("Recuerda publicar para que el código funcione")};
   if(E2){
     $("eN").oninput=e=>{c.n=e.target.value;E.querySelector(".ehead h2").textContent=c.n||"Cliente nuevo";renderList();sv()};
     $("eT").onchange=e=>{c.tel=e.target.value.trim();const k=codeForTel(c.tel,c);if(k&&k!==c.code){c.code=k;toast("Este teléfono ya tenía cuenta: se ligó al mismo código");renderEditor()}renderList();sv()};
     $("eC").oninput=e=>{c.ced=e.target.value;sv()};
     $("eNota").oninput=e=>{c.nota=e.target.value;sv()};
-    if($("eNew"))$("eNew").onclick=e=>{const b=e.currentTarget;if(!arm(b,"¿Seguro? El código viejo deja de servir"))return;const nuevo=newCode(),viejo=c.code;DB.clientes.forEach(x=>{if(x.code===viejo&&tel8(x.tel)===tel8(c.tel))x.code=nuevo});c.code=nuevo;saveDraft();renderEditor();toast("Código nuevo. Publica y envíaselo al cliente.")};
+    if(false)$("eNew").onclick=e=>{const b=e.currentTarget;if(!arm(b,"¿Seguro? El código viejo deja de servir"))return;const nuevo=newCode(),viejo=c.code;DB.clientes.forEach(x=>{if(x.code===viejo&&tel8(x.tel)===tel8(c.tel))x.code=nuevo});c.code=nuevo;saveDraft();renderEditor();toast("Código nuevo. Publica y envíaselo al cliente.")};
     $("eDel").onclick=e=>{if(!arm(e.currentTarget,"¿Seguro? Toca otra vez para borrar"))return;if(c._p){PCLI=PCLI.filter(x=>x!==c);PENDS=PENDS.filter(x=>x.cid!==c.id);savePend()}else{DB.clientes=DB.clientes.filter(x=>x!==c);delMark(c.id);saveDraft()}cur=null;renderList();renderEditor();$("layout").classList.remove("editing");toast("Cliente borrado")};
     $("fC").onsubmit=e=>{e.preventDefault();c.cargos.push({id:uid(),f:$("cF").value,d:$("cD").value.trim(),m:Math.round(+$("cM").value||0)});sv();renderList();renderEditor();toast("Cargo agregado")};
     E.querySelectorAll("[data-delc]").forEach(b=>b.onclick=()=>{if(!arm(b,"✓"))return;const x=c.cargos.splice(+b.dataset.delc,1)[0];if(x&&x.id&&!c._p)delMark(x.id);sv();renderList();renderEditor()});
@@ -393,7 +386,7 @@ $("bAbn").onclick=()=>{
    <div class="grid2" id="rFechas" hidden><div><label for="rDe">Desde</label><input type="date" id="rDe"></div><div><label for="rA">Hasta</label><input type="date" id="rA"></div></div>
    <div class="grid2"><div><label for="rPor">Recibido por</label><select id="rPor" ${isAdm()?"":"disabled"}>${opts}</select></div><div><label for="rQ">Cliente</label><input id="rQ" type="search" placeholder="Buscar…"></div></div>
    <div class="kk" id="rK"></div><div class="scroll"><table class="tbl" id="rT"></table></div>
-   <details><summary style="cursor:pointer;font-weight:600">✏️ Mensaje del recibo</summary><p class="muted" style="margin:6px 0">Puedes usar: {nombre} {abono} {fecha} {descripcion} {cobrador} {saldo} {enlace} {codigo}</p><textarea id="rTpl" style="min-height:120px"></textarea></details>`,
+   <details><summary style="cursor:pointer;font-weight:600">✏️ Mensaje del recibo</summary><p class="muted" style="margin:6px 0">Puedes usar: {nombre} {abono} {fecha} {descripcion} {cobrador} {saldo}</p><textarea id="rTpl" style="min-height:120px"></textarea></details>`,
    isAdm()?'<button class="btn xl" id="rXls">⬇ Descargar en Excel (CSV)</button>':"");
   let per="hoy";if(!isAdm())$("rPor").value=ME.n||ME.u;
   $("rTpl").value=sget(localStorage,TPLK)||TPL_DEF;$("rTpl").oninput=e=>sset(localStorage,TPLK,e.target.value);
@@ -522,7 +515,7 @@ async function armar(prog){
   const act=new Date().toISOString(),cuentas={},grupos=new Map();
   DB.clientes.forEach(c=>{const t=tel8(c.tel);if(!t||!c.code)return;const k=t+"|"+c.code;if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(c)});
   let i=0;
-  for(const[k,lista]of grupos){i++;prog&&prog(`Protegiendo cuenta ${i} de ${grupos.size}…`);
+  for(const[k,lista]of (false?grupos:[])){i++;prog&&prog(`Protegiendo cuenta ${i} de ${grupos.size}…`);
     const ck=await cliKey(k.split("|")[0],k.split("|")[1],DB.cliSal);
     cuentas[ck.id]=await aesEnc(ck.key,{n:lista[0].n,act,cuentas:lista.map(c=>({t:c.n,nota:c.nota||"",cargos:c.cargos.map(x=>({f:x.f,d:x.d,m:x.m})),abonos:c.abonos.map(x=>({f:x.f,m:x.m,d:x.d,por:x.por}))}))});
   }
