@@ -70,11 +70,25 @@ function show(p){
   $("out").innerHTML=`<div class="card"><h2>Hola ${esc(String(p.n||"").split(/\s+/)[0])}</h2><p class="muted">Actualizado el ${new Date(p.act).toLocaleString("es-CR",{dateStyle:"medium",timeStyle:"short"})}</p></div>`+(cs.length>1?`<div class="card"><div class="big ${tot<=0?"zero":""}"><span>Saldo total de tus ${cs.length} cuentas</span><b>${tot<=0?"Al día ✓":money(tot)}</b></div></div>`:"")+html;
   $("out").hidden=false;$("f").hidden=true;$("carga").hidden=true;
 }
-if(!D){$("carga").textContent="Todavía no hay cuentas. Vuelve a intentarlo más tarde."}
+function showD(o){
+  let run=o.s-o.m.reduce((a,x)=>a+(+x[2]||0)-(+x[3]||0),0);
+  const mv=o.m.map(x=>{run+=(+x[2]||0)-(+x[3]||0);return{f:x[0],d:x[1],car:+x[2]||0,ab:+x[3]||0,por:x[4],h:x[5],s:run}}).reverse();
+  if(o.g){$("neg").textContent=o.g;document.title="Mi cuenta · "+o.g}
+  if(o.w){$("wa").hidden=false;$("wa").href="https://wa.me/506"+o.w}
+  $("out").innerHTML=`<div class="card"><h2>Hola ${esc(String(o.n||"").split(/\s+/)[0])}</h2><p class="muted">Estado de cuenta al ${new Date(o.a).toLocaleString("es-CR",{dateStyle:"medium",timeStyle:"short"})}</p></div>
+   <div class="card"><div class="big ${o.s<=0?"zero":""}"><span>${o.s<0?"Saldo a favor":"Saldo pendiente"}</span><b>${o.s<=0&&o.s>-1?"Al día ✓":money(Math.abs(o.s))}</b></div>
+    <div class="kk"><div><span>Total compras</span><b>${money(o.t)}</b></div><div><span>Total abonado</span><b style="color:var(--ok)">${money(o.p)}</b></div></div>
+    <div><h3 style="font-size:1rem;margin-bottom:2px">Detalle de movimientos</h3>${mv.map(x=>`<div class="ln"><span>${esc(x.d)}<span class="d">${fL(x.f)}${x.h?" "+esc(x.h):""}${x.por?" · recibió "+esc(x.por):""}</span></span><span class="r"><b class="${x.ab?"pay":""}">${x.ab?"−"+money(x.ab):money(x.car)}</b><small>saldo ${money(x.s)}</small></span></div>`).join("")||'<p class="muted">Sin movimientos.</p>'}
+    ${o.x?`<p class="muted">Y ${o.x} movimiento${o.x===1?"":"s"} anterior${o.x===1?"":"es"}.</p>`:""}</div></div>`;
+  $("out").hidden=false;$("f").hidden=true;$("carga").hidden=true;
+}
+const H=location.hash.slice(1);
+if(H[0]==="d"&&H.length>20){try{const b=H.slice(1).replace(/-/g,"+").replace(/_/g,"/");showD(JSON.parse(DEC.decode(unb64(b+"===".slice(0,(4-b.length%4)%4)))))}catch(e){$("carga").textContent="Este enlace está incompleto. Pide que te lo envíen otra vez."}}
+else if(!D){$("carga").textContent="Pide tu enlace por WhatsApp para ver tu cuenta."}
 else{
   if(D.neg){$("neg").textContent=D.neg;document.title="Mi cuenta · "+D.neg}
   if(D.wa){$("wa").hidden=false;$("wa").href="https://wa.me/506"+D.wa}
-  const h=decodeURIComponent(location.hash.slice(1)).replace(/[^A-Za-z0-9]/g,"");
+  const h=decodeURIComponent(H).replace(/[^A-Za-z0-9]/g,"");
   const pedir=m=>{$("carga").hidden=true;$("f").hidden=false;err(m)};
   if(h){$("c").value=h.toUpperCase();abrir(h).catch(()=>pedir("No encontramos ese código. Revisa el enlace o escríbelo."))}else pedir("");
   $("f").onsubmit=e=>{e.preventDefault();err("");abrir($("c").value).catch(()=>err("No encontramos ese código. Revísalo."))};

@@ -211,7 +211,10 @@ async function claveUsada(pass,except){for(const x of USERS){if(x===except)conti
 async function codKey(code,sal){const base=await crypto.subtle.importKey("raw",ENC.encode("kc-codigo:"+String(code).toUpperCase().replace(/[^A-Z0-9]/g,"")),"PBKDF2",false,["deriveBits"]);
   const bits=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:unb64(sal),iterations:150000,hash:"SHA-256"},base,384));
   return{id:[...bits.slice(0,12)].map(x=>x.toString(16).padStart(2,"0")).join(""),key:await importAes(bits.slice(16,48))}}
-const enlace=c=>site()+"/cuenta.html#"+c.code;
+const b64u=u=>b64(u).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+function enlace(c){const L=ledger(c),{t,p,s}=totals(c);
+  const o={g:DB.neg||"",n:c.n||"",a:new Date().toISOString(),t,p,s,x:Math.max(0,L.length-20),w:DB.wa||"",m:L.slice(-20).map(m=>[m.f,m.d,m.car||0,m.ab||0,m.por||"",m.fr?horaDe({fr:m.fr}):""])};
+  return site()+"/cuenta.html#d"+b64u(ENC.encode(JSON.stringify(o)))}
 async function makeUser(u,n,rol,pass){const sal=b64(rnd(16));return{mt:Date.now(),u:normU(u),n:n.trim(),rol,sal,w:await aesEnc(await passKey(pass,sal),b64(DKraw))}}
 
 // ---------- Estado
@@ -233,7 +236,7 @@ async function saveDraft(){
   try{sset(localStorage,DRAFT,JSON.stringify({t:Date.now(),users:USERS,neg:DB.neg,d:await aesEnc(DK,DB,true)}))||setStatus("⚠ No se pudo guardar en este equipo")}catch(e){}
 }
 async function savePend(){try{sset(localStorage,PEND+ME.u,await aesEnc(DK,{ab:PENDS,cli:PCLI.map(c=>{const{_p,...x}=c;return x})}))}catch(e){}updEnv()}
-function setStatus(m){const s=$("status");if(!isAdm()&&!DIRECT()){s.textContent="";return}s.textContent=m||(dirty?(DIRECT()?"● Guardando en un momento…":"● Sin guardar: toca 💾 Guardar"):(DIRECT()?"✓ Guardado":"✓ Guardado"));s.classList.toggle("dirty",!!dirty||!!m)}
+function setStatus(m){const s=$("status");if(!isAdm()&&!DIRECT()){s.textContent="";return}s.textContent=m||(!DIRECT()?(isAdm()?"⚠ Sin conectar: toca 💾 Guardar":`⏳ ${PENDS.length+PCLI.length} por enviar`):dirty?"● Guardando en un momento…":"✓ Guardado");s.classList.toggle("dirty",!!dirty||!!m||!DIRECT())}
 function updEnv(){const n=PENDS.length+PCLI.length;$("bEnvN").hidden=!n;$("bEnvN").textContent=n}
 const site=()=>/github\.io$/i.test(location.hostname)?location.origin:("https://"+(DB.gh||"TU-USUARIO")+".github.io");
 const ghUser=()=>/github\.io$/i.test(location.hostname)?location.hostname.split(".")[0]:(DB.gh||"");
@@ -337,7 +340,7 @@ function renderEditor(){
     <div><label for="eC">Cédula (opcional)</label><input id="eC" value="${esc(c.ced)}" inputmode="numeric" ${ro}></div>
   </div>
   ${A&&cobs().length?`<div><label>👤 Cobrador asignado</label><div class="chips" id="eAs">${cobs().map(u=>`<button type="button" data-u="${esc(u.u)}" aria-pressed="${(c.asig||[]).includes(u.u)}">${esc(u.n||u.u)}</button>`).join("")}</div></div>`:(c.asig||[]).length?`<p class="muted">👤 Cobrador: ${esc(c.asig.map(nomU).join(", "))}</p>`:""}
-  <p class="ref" style="margin:0">🔗 Código del cliente: <b style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.1em">${esc(c.code)}</b> · <a href="${esc(enlace(c))}" target="_blank" rel="noopener">Ver su detalle</a> <span class="muted">(funciona después de guardar)</span></p>
+  <p class="ref" style="margin:0">🔗 Código del cliente: <b style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.1em">${esc(c.code)}</b> · <a href="${esc(enlace(c))}" target="_blank" rel="noopener">Ver su detalle</a></p>
   <div class="kpis"><div class="kpi"><span>Cargos</span><b>${money(t)}</b></div><div class="kpi"><span>Abonado</span><b>${money(p)}</b></div><div class="kpi big ${s<=0?"zero":""}"><span>${s<0?"Saldo a favor":"Saldo pendiente"}</span><b>${s<=0&&s>-1?"Al día":money(Math.abs(s))}</b></div></div>
   <div><h3>📄 Estado de cuenta <span class="muted" style="font-weight:400">(el saldo baja con cada abono)</span></h3>
    <div class="scroll led" style="max-height:none"><table class="tbl"><tr><th>Fecha</th><th>Descripción</th><th>Recibió</th><th class="n">Cargo</th><th class="n">Abono</th><th class="n">Saldo</th></tr>${led.length?led.map(m=>`<tr class="${m.o?"ab":"car"}"><td>${fL(m.f)}</td><td>${esc(m.d)}${m.pend?'<span class="pendtag">por enviar</span>':""}</td><td>${esc(m.por||"")}</td><td class="n m">${m.car?money(m.car):""}</td><td class="n m">${m.ab?"−"+money(m.ab):""}</td><td class="n s">${money(m.s)}</td></tr>`).join("")+`<tr><td colspan="3"><b>Totales</b></td><td class="n"><b>${money(t)}</b></td><td class="n"><b>−${money(p)}</b></td><td class="n"><b>${money(s)}</b></td></tr>`:'<tr><td class="muted" style="padding:12px">Sin movimientos todavía.</td></tr>'}</table></div>
@@ -347,7 +350,7 @@ function renderEditor(){
     ${E2?`<form class="add" id="fC"><div><label for="cF">Fecha</label><input id="cF" type="date" value="${today()}" required></div><div class="wide"><label for="cD">Descripción</label><input id="cD" placeholder="Ej. Saldo inicial, Factura 123, artículo" required></div><div><label for="cM">Monto (${MON})</label><input id="cM" type="number" min="1" step="1" inputmode="numeric" required></div><button class="btn main">Agregar cargo</button></form>`:""}</div>
   <div><h3>Abonos</h3>
     <div class="lines">${abonos.length?abonos.map(({a,pend})=>`<div class="ln"><span class="d">${fL(a.f)}</span><span>${a.d?esc(a.d):"Abono"}${pend?'<span class="pendtag">⏳ por enviar</span>':""}<span class="priv">Recibió: ${esc(a.por||"—")}${!pend&&DB.enviados.includes(a.id)?" · ✓ recibo enviado":""}</span></span><span class="p pay">−${money(a.m)}</span><span style="display:flex;gap:4px"><button class="x" data-rec="${a.id}" title="Enviar recibo por WhatsApp" aria-label="Enviar recibo">📲</button>${A||pend||a.por===(ME.n||ME.u)?`<button class="x" data-eda="${a.id}" title="Corregir abono" aria-label="Corregir abono">✏️</button><button class="x" data-dela="${a.id}" aria-label="Borrar abono">×</button>`:""}</span></div>`).join(""):`<div class="none">Sin abonos todavía.</div>`}</div>
-    <form class="add" id="fA"><div><label for="aF">Fecha</label><input id="aF" type="date" value="${today()}" required></div><div class="wide"><label for="aD">Descripción del pago</label><input id="aD" placeholder="Ej. Cuota 3, SINPE / efectivo" required></div><div><label for="aM">Monto (${MON})</label><input id="aM" type="number" min="1" step="1" inputmode="numeric" required></div><button class="btn ok">Registrar abono</button></form>
+    <form class="add" id="fA"><div><label for="aF">Fecha (hoy)</label><input id="aF" value="${fL(today())}" readonly tabindex="-1" style="background:var(--chip);cursor:not-allowed"></div><div class="wide"><label for="aD">Descripción del pago</label><input id="aD" placeholder="Ej. Cuota 3, SINPE / efectivo" required></div><div><label for="aM">Monto (${MON})</label><input id="aM" type="number" min="1" step="1" inputmode="numeric" required></div><button class="btn ok">Registrar abono</button></form>
     <p class="muted" style="margin-top:6px">Queda anotado que lo recibió <b>${esc(ME.n||ME.u)}</b>.${A?"":" Al terminar toca <b>📤 Enviar mis abonos</b> para mandárselos a la administradora."}</p></div>
   ${E2?`<div><label for="eNota">Mensaje que verá el cliente (opcional)</label><textarea id="eNota" placeholder="Ej. Pagos cada quincena.">${esc(c.nota)}</textarea></div>
   <div class="btns"><button class="btn danger" id="eDel">Borrar este cliente</button></div>`:""}`;
@@ -368,15 +371,15 @@ function renderEditor(){
     E.querySelectorAll("[data-delc]").forEach(b=>b.onclick=()=>{if(!arm(b,"✓"))return;const x=c.cargos.splice(+b.dataset.delc,1)[0];if(x&&x.id&&!c._p)delMark(x.id);sv();renderList();renderEditor()});
   }
   $("fA").onsubmit=e=>{e.preventDefault();const m=Math.round(+$("aM").value||0);if(m<=0)return;
-    const a={id:"a"+uid(),f:$("aF").value,m,d:$("aD").value.trim(),por:ME.n||ME.u,fr:new Date().toISOString()};
+    const a={id:"a"+uid(),f:today(),m,d:$("aD").value.trim(),por:ME.n||ME.u,fr:new Date().toISOString()};
     if(A||DIRECT()){c.abonos.push(a);saveDraft()}else{PENDS.push(Object.assign({cid:c.id},a));savePend()}
     renderList();renderEditor();toast("Abono registrado. Toca 📲 para mandarle el recibo.");
     const bt=E.querySelector(`[data-rec="${a.id}"]`);if(bt){bt.style.background="#1FAF5A";bt.style.color="#fff"}};
   E.querySelectorAll("[data-rec]").forEach(b=>b.onclick=()=>{const x=clientAbonos(c).find(y=>y.a.id===b.dataset.rec);if(x)recibo(c,x.a);renderEditor()});
   E.querySelectorAll("[data-eda]").forEach(b=>b.onclick=()=>{const id=b.dataset.eda;const pe=PENDS.find(y=>y.id===id),a=pe||c.abonos.find(y=>y.id===id);if(!a)return;
-    modal("✏️ Corregir abono",`<p class="muted">Cliente: <b>${esc(c.n)}</b> · recibió ${esc(a.por||"")}</p><div class="grid2"><div><label for="xF">Fecha</label><input id="xF" type="date" value="${esc(a.f)}"></div><div><label for="xM">Monto (${MON})</label><input id="xM" type="number" min="1" step="1" inputmode="numeric" value="${a.m}"></div></div><div><label for="xD">Descripción del pago</label><input id="xD" value="${esc(a.d)}"></div><p class="err" id="xE" hidden></p>`,'<button class="btn ok" id="xGo">💾 Guardar corrección</button>');
-    $("xGo").onclick=()=>{const m=Math.round(+$("xM").value||0),d=$("xD").value.trim();if(m<=0||!d||!$("xF").value){$("xE").textContent="Pon fecha, monto y descripción.";$("xE").hidden=false;return}
-      a.f=$("xF").value;a.m=m;a.d=d;a.mt=Date.now();if(pe)savePend();else saveDraft();cerrar();toast(DIRECT()?"Abono corregido. Toca 💾 Guardar.":"Abono corregido.")}});
+    modal("✏️ Corregir abono",`<p class="muted">Cliente: <b>${esc(c.n)}</b> · recibió ${esc(a.por||"")}</p><p class="muted">Fecha: <b>${fL(a.f)}</b> (no se puede cambiar)</p><div class="grid2"><div><label for="xM">Monto (${MON})</label><input id="xM" type="number" min="1" step="1" inputmode="numeric" value="${a.m}"></div></div><div><label for="xD">Descripción del pago</label><input id="xD" value="${esc(a.d)}"></div><p class="err" id="xE" hidden></p>`,'<button class="btn ok" id="xGo">💾 Guardar corrección</button>');
+    $("xGo").onclick=()=>{const m=Math.round(+$("xM").value||0),d=$("xD").value.trim();if(m<=0||!d){$("xE").textContent="Pon monto y descripción.";$("xE").hidden=false;return}
+      a.m=m;a.d=d;a.mt=Date.now();if(pe)savePend();else saveDraft();cerrar();toast(DIRECT()?"Abono corregido. Toca 💾 Guardar.":"Abono corregido.")}});
   E.querySelectorAll("[data-dela]").forEach(b=>b.onclick=()=>{if(!arm(b,"✓"))return;const id=b.dataset.dela;
     const i=PENDS.findIndex(y=>y.id===id);if(i>=0){PENDS.splice(i,1);savePend()}else{c.abonos=c.abonos.filter(y=>y.id!==id);delMark(id);saveDraft()}renderList();renderEditor()});
 }
