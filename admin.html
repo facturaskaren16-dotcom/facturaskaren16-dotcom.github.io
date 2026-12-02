@@ -291,7 +291,7 @@ function renderList(){
 $("rows").onclick=e=>{const b=e.target.closest(".row");if(!b)return;cur=allC().find(c=>c.id===b.dataset.id);renderList();renderEditor();$("layout").classList.add("editing");window.scrollTo(0,0)};
 $("q").oninput=$("fil").onchange=renderList;
 function codeForTel(t,except){const x=tel8(t);if(!x)return null;const o=allC().find(c=>c!==except&&tel8(c.tel)===x);return o?o.code:null}
-$("newC").onclick=()=>{const c={id:"c"+uid(),n:"",tel:"",ced:"",nota:"",code:newCode(),cargos:[],abonos:[],creado:today(),por:ME.n||ME.u};if(isAdm()||DIRECT()){c.cre=ME.u;c.mt=Date.now();DB.clientes.push(c);saveDraft()}else{c._p=true;PCLI.push(c);savePend()}cur=c;renderList();renderEditor();$("layout").classList.add("editing");window.scrollTo(0,0);setTimeout(()=>$("eN")&&$("eN").focus(),30)};
+$("newC").onclick=()=>{const c={id:"c"+uid(),n:"",tel:"",ced:"",nota:"",code:newCode(),cargos:[],abonos:[],creado:today(),por:ME.n||ME.u};if(isAdm()||DIRECT()){c.cre=ME.u;c.mt=Date.now();if(!isAdm())c._nv=1;DB.clientes.push(c);saveDraft()}else{c._p=true;PCLI.push(c);savePend()}cur=c;renderList();renderEditor();$("layout").classList.add("editing");window.scrollTo(0,0);setTimeout(()=>$("eN")&&$("eN").focus(),30)};
 
 // ---------- Recibo por WhatsApp
 const TPL_DEF="Hola {nombre}, recibimos tu abono de {abono} el {fecha} ({descripcion}). Lo recibió: {cobrador}.\nTu saldo ahora es {saldo}.\nConsulta tu cuenta aquí: {enlace}\n(entra con tu número de teléfono y tu código {codigo})";
@@ -307,7 +307,7 @@ function recibo(c,a){
 function renderEditor(){
   const E=$("editor");
   if(!cur){E.innerHTML=DB.clientes.length?`<div class="empty"><h2>Elige un cliente</h2><p>Toca un cliente de la lista para ver su saldo${isAdm()?", anotar cargos":""} y registrar abonos.</p></div>`:`<div class="empty"><h2>${isAdm()?"Agrega tu primer cliente":"Todavía no hay clientes"}</h2><p>${isAdm()?"Toca <b>+ Nuevo cliente</b> o <b>📊 Importar Excel</b>.":"Pídele a la administradora que publique los clientes."}</p></div>`;return}
-  const c=cur,{t,p,s}=totals(c),A=isAdm(),E2=A||!!c._p||(DIRECT()&&c.cre===ME.u),ro=E2?"":"readonly",sv=()=>{c.mt=Date.now();return c._p?savePend():saveDraft()};
+  const c=cur,{t,p,s}=totals(c),A=isAdm(),E2=A||!!c._p||(!!c._nv&&c.cre===ME.u),ro=E2?"":"readonly",sv=()=>{c.mt=Date.now();return c._p?savePend():saveDraft()};
   const by=(x,y)=>String(y.f).localeCompare(String(x.f));
   const cargos=(c.cargos||[]).map((x,i)=>({x,i})).sort((a,b)=>by(a.x,b.x));
   const abonos=clientAbonos(c).sort((a,b)=>by(a.a,b.a));
@@ -330,7 +330,7 @@ function renderEditor(){
     <div class="lines">${cargos.length?cargos.map(({x,i})=>`<div class="ln"><span class="d">${fL(x.f)}</span><span>${esc(x.d||"Cargo")}</span><span class="p">${money(x.m)}</span>${E2?`<button class="x" data-delc="${i}" aria-label="Borrar cargo">×</button>`:"<span></span>"}</div>`).join(""):`<div class="none">Sin cargos.</div>`}</div>
     ${E2?`<form class="add" id="fC"><div><label for="cF">Fecha</label><input id="cF" type="date" value="${today()}" required></div><div class="wide"><label for="cD">Descripción</label><input id="cD" placeholder="Ej. Factura 123, artículo" required></div><div><label for="cM">Monto (${MON})</label><input id="cM" type="number" min="1" step="1" inputmode="numeric" required></div><button class="btn main">Agregar cargo</button></form>`:""}</div>
   <div><h3>Abonos</h3>
-    <div class="lines">${abonos.length?abonos.map(({a,pend})=>`<div class="ln"><span class="d">${fL(a.f)}</span><span>${a.d?esc(a.d):"Abono"}${pend?'<span class="pendtag">⏳ por enviar</span>':""}<span class="priv">Recibió: ${esc(a.por||"—")}${!pend&&DB.enviados.includes(a.id)?" · ✓ recibo enviado":""}</span></span><span class="p pay">−${money(a.m)}</span><span style="display:flex;gap:4px"><button class="x" data-rec="${a.id}" title="Enviar recibo por WhatsApp" aria-label="Enviar recibo">📲</button>${A||pend||(DIRECT()&&a.por===(ME.n||ME.u)&&String(a.fr).slice(0,10)===new Date().toISOString().slice(0,10))?`<button class="x" data-dela="${a.id}" aria-label="Borrar abono">×</button>`:""}</span></div>`).join(""):`<div class="none">Sin abonos todavía.</div>`}</div>
+    <div class="lines">${abonos.length?abonos.map(({a,pend})=>`<div class="ln"><span class="d">${fL(a.f)}</span><span>${a.d?esc(a.d):"Abono"}${pend?'<span class="pendtag">⏳ por enviar</span>':""}<span class="priv">Recibió: ${esc(a.por||"—")}${!pend&&DB.enviados.includes(a.id)?" · ✓ recibo enviado":""}</span></span><span class="p pay">−${money(a.m)}</span><span style="display:flex;gap:4px"><button class="x" data-rec="${a.id}" title="Enviar recibo por WhatsApp" aria-label="Enviar recibo">📲</button>${A||pend||a.por===(ME.n||ME.u)?`<button class="x" data-eda="${a.id}" title="Corregir abono" aria-label="Corregir abono">✏️</button><button class="x" data-dela="${a.id}" aria-label="Borrar abono">×</button>`:""}</span></div>`).join(""):`<div class="none">Sin abonos todavía.</div>`}</div>
     <form class="add" id="fA"><div><label for="aF">Fecha</label><input id="aF" type="date" value="${today()}" required></div><div class="wide"><label for="aD">Descripción del pago</label><input id="aD" placeholder="Ej. Cuota 3, SINPE / efectivo" required></div><div><label for="aM">Monto (${MON})</label><input id="aM" type="number" min="1" step="1" inputmode="numeric" required></div><button class="btn ok">Registrar abono</button></form>
     <p class="muted" style="margin-top:6px">Queda anotado que lo recibió <b>${esc(ME.n||ME.u)}</b>.${A?"":" Al terminar toca <b>📤 Enviar mis abonos</b> para mandárselos a la administradora."}</p></div>
   ${E2?`<div><label for="eNota">Mensaje que verá el cliente (opcional)</label><textarea id="eNota" placeholder="Ej. Pagos cada quincena.">${esc(c.nota)}</textarea></div>
@@ -361,6 +361,10 @@ function renderEditor(){
     renderList();renderEditor();toast("Abono registrado. Toca 📲 para mandarle el recibo.");
     const bt=E.querySelector(`[data-rec="${a.id}"]`);if(bt){bt.style.background="#1FAF5A";bt.style.color="#fff"}};
   E.querySelectorAll("[data-rec]").forEach(b=>b.onclick=()=>{const x=clientAbonos(c).find(y=>y.a.id===b.dataset.rec);if(x)recibo(c,x.a);renderEditor()});
+  E.querySelectorAll("[data-eda]").forEach(b=>b.onclick=()=>{const id=b.dataset.eda;const pe=PENDS.find(y=>y.id===id),a=pe||c.abonos.find(y=>y.id===id);if(!a)return;
+    modal("✏️ Corregir abono",`<p class="muted">Cliente: <b>${esc(c.n)}</b> · recibió ${esc(a.por||"")}</p><div class="grid2"><div><label for="xF">Fecha</label><input id="xF" type="date" value="${esc(a.f)}"></div><div><label for="xM">Monto (${MON})</label><input id="xM" type="number" min="1" step="1" inputmode="numeric" value="${a.m}"></div></div><div><label for="xD">Descripción del pago</label><input id="xD" value="${esc(a.d)}"></div><p class="err" id="xE" hidden></p>`,'<button class="btn ok" id="xGo">💾 Guardar corrección</button>');
+    $("xGo").onclick=()=>{const m=Math.round(+$("xM").value||0),d=$("xD").value.trim();if(m<=0||!d||!$("xF").value){$("xE").textContent="Pon fecha, monto y descripción.";$("xE").hidden=false;return}
+      a.f=$("xF").value;a.m=m;a.d=d;a.mt=Date.now();if(pe)savePend();else saveDraft();cerrar();toast(DIRECT()?"Abono corregido. Toca 💾 Guardar.":"Abono corregido.")}});
   E.querySelectorAll("[data-dela]").forEach(b=>b.onclick=()=>{if(!arm(b,"✓"))return;const id=b.dataset.dela;
     const i=PENDS.findIndex(y=>y.id===id);if(i>=0){PENDS.splice(i,1);savePend()}else{c.abonos=c.abonos.filter(y=>y.id!==id);delMark(id);saveDraft()}renderList();renderEditor()});
 }
@@ -481,7 +485,7 @@ $("bRec").onclick=()=>{
 $("bUsr").onclick=()=>{
   const draw=()=>{$("uL").innerHTML=USERS.map((u,i)=>`<div class="urow"><b>${esc(u.n||u.u)}</b><span class="role ${u.rol}">${u.rol==="admin"?"Administradora":"Cobrador"}</span><button class="btn ghost small" data-pw="${i}">🔑 Cambiar clave</button>${u.u!==ME.u?`<button class="btn danger small" data-rm="${i}">Quitar</button>`:""}</div>`).join("")};
   modal("👥 Cobradores y ajustes",`
-    <p class="muted">Cada colaborador entra solo con <b>su propia contraseña</b> (no puede repetirse) y el programa sabe quién es. Ve todos los clientes y sus saldos, registra abonos con fecha, monto y descripción (queda anotado quién lo recibió) y puede agregar clientes nuevos. No puede borrar ni cambiar clientes que ya existen.</p>
+    <p class="muted">Cada colaborador entra solo con <b>su propia contraseña</b> (no puede repetirse) y el programa sabe quién es. Ve todos los clientes y sus saldos, registra abonos con fecha, monto y descripción (queda anotado quién lo recibió) y agrega clientes nuevos. Solo puede corregir o borrar <b>sus propios abonos</b>; no puede cambiar ni borrar nada del cliente.</p>
     <div class="ulist" id="uL"></div>
     <form class="panel" id="uF" autocomplete="off" style="display:flex;flex-direction:column;gap:10px"><b>➕ Agregar cobrador</b>
       <div class="grid2"><div><label for="uN">Nombre</label><input id="uN" placeholder="Ej. Juan Pérez" required></div><div><label for="uP">Su contraseña (mínimo 6, distinta a las demás)</label><input id="uP" type="text" autocomplete="new-password" required></div></div>
@@ -535,7 +539,7 @@ async function leerRemoto(){
   const j=await r.json();let t=j.content&&j.encoding==="base64"?DEC.decode(unb64(j.content.replace(/\s/g,""))):await (await fetch(j.download_url+"?t="+Date.now(),{cache:"no-store"})).text();
   return{sha:j.sha,o:JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))};
 }
-function unir(L,R,del){const m=new Map();(R||[]).forEach(x=>m.set(x.id,x));(L||[]).forEach(x=>{if(!x.id||!m.has(x.id))m.set(x.id||uid(),x)});return[...m.values()].filter(x=>!del.has(x.id))}
+function unir(L,R,del){const m=new Map();(R||[]).forEach(x=>m.set(x.id,x));(L||[]).forEach(x=>{const r=x.id&&m.get(x.id);if(!r||(x.mt||0)>(r.mt||0))m.set(x.id||uid(),x)});return[...m.values()].filter(x=>!del.has(x.id))}
 function mezclar(L,R){
   const del=new Set([...(L.del||[]),...(R.del||[])]),m=new Map();
   (R.clientes||[]).forEach(c=>m.set(c.id,c));
@@ -562,6 +566,7 @@ async function guardar(){
       const{sha,o}=await leerRemoto();
       if(o){let R;try{R=await aesDec(DK,o.db)}catch(e){throw new Error("El datos.js de GitHub es de otro programa. Bórralo en GitHub y vuelve a guardar.")}
         DB=mezclar(DB,R);USERS=mezclarU(USERS,o.users,DB.del);ME=USERS.find(x=>x.u===ME.u)||ME}
+      DB.clientes.forEach(c=>{delete c._nv});
       const r=await armar();
       const body={message:"Guardar cambios ("+(ME.n||ME.u)+")",content:b64(ENC.encode(r.text)),branch:"main"};if(sha)body.sha=sha;
       const w=await fetch(repoApi(),{method:"PUT",headers:{Authorization:"Bearer "+DB.gtok,Accept:"application/vnd.github+json","Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -640,4 +645,3 @@ $("xFile").onchange=async e=>{
 </script>
 </body>
 </html>
-
