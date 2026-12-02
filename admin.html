@@ -631,7 +631,11 @@ async function sincronizar(silencio){
 async function guardar(auto){
   if(!DIRECT()){if(isAdm()&&!auto)conectar();return}
   if(guardando){clearTimeout(autoT);autoT=setTimeout(()=>guardar(true),3000);return}
-  const bad=allC().find(c=>!String(c.n).trim());if(bad){if(auto){clearTimeout(autoT);autoT=setTimeout(()=>guardar(true),5000);return}cur=bad;renderList();renderEditor();$("layout").classList.add("editing");return toast("Ponle nombre a este cliente antes de guardar")}
+  // clientes sin nombre: si están vacíos se quitan; si tienen datos se llaman "Sin nombre" (nunca detienen el guardado)
+  const vacio=c=>!String(c.n||"").trim()&&!(c.cargos||[]).length&&!(c.abonos||[]).length&&!PENDS.some(p=>p.cid===c.id);
+  if(DB.clientes.some(vacio)){if(cur&&vacio(cur)&&document.activeElement&&document.activeElement.id==="eN"){clearTimeout(autoT);autoT=setTimeout(()=>guardar(true),5000);return}
+    DB.clientes=DB.clientes.filter(c=>!vacio(c));if(cur&&!allC().includes(cur))cur=null;renderList();renderEditor()}
+  DB.clientes.forEach(c=>{if(!String(c.n||"").trim())c.n="Sin nombre"});
   guardando=true;$("bSave").disabled=true;$("bSave").textContent="Guardando…";setStatus("Guardando…");
   try{
     for(let intento=0;intento<3;intento++){
