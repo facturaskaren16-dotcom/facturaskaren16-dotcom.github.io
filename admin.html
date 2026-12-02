@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Administrar cuentas de clientes</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0E6BDB">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cobros">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
 <style>
 :root{--bg:#F3F5F8;--surface:#fff;--ink:#141A24;--muted:#5B6576;--line:#DFE3EA;--accent:#0E6BDB;--accent-ink:#fff;--chip:#E8ECF2;--sale:#C2361F;--ok:#1E7F4E;--tile:#E9EEF6;--warn:#9A6400;
@@ -113,6 +120,7 @@ pre.msg{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);b
     <label class="chk"><input type="checkbox" id="gShow"> Mostrar contraseña</label>
     <p class="err" id="gErr" hidden></p>
     <button class="btn main" id="gBtn">Entrar</button>
+    <button type="button" class="btn ok" id="gInst" hidden>📲 Instalar la app en este celular</button>
     <button type="button" class="btn ghost small" id="gReset" hidden>Olvidé la contraseña: empezar de cero</button>
   </form>
   <form id="sForm" hidden autocomplete="off">
@@ -139,6 +147,7 @@ pre.msg{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);b
     <button class="btn ghost adm" id="bBk">💾 Respaldo</button>
     <button class="btn ok" id="bSave" hidden>💾 Guardar</button>
     <button class="btn ok adm" id="bPub">⬆ Publicar cambios</button>
+    <button class="btn ok small" id="bInst" hidden>📲 Instalar app</button>
     <button class="btn ghost small" id="bOut">Salir</button>
   </div></div>
   <div class="wrap"><nav class="tabs" aria-label="Secciones"><a href="#clientes" id="tCli" aria-current="page">👥 Clientes</a><a href="#registro" id="tReg">🧾 Registro</a><a href="#cobros" id="tCob">📒 Cobros</a></nav></div>
@@ -293,6 +302,16 @@ $("sForm").onsubmit=async e=>{e.preventDefault();const er=m=>{$("sErr").textCont
   toast("¡Listo! Agrega tus clientes y luego toca ⬆ Publicar cambios.");
 };
 $("gReset").onclick=e=>{if(!arm(e.currentTarget,"¿Seguro? Se borra lo de este equipo. Toca otra vez"))return;sdel(localStorage,DRAFT);location.reload()};
+// ---------- App instalable (Android, iPhone, computadora)
+let instEv=null;const yaApp=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+const esIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+function instVis(){const v=!yaApp()&&(!!instEv||esIOS);$("gInst").hidden=!v;$("bInst").hidden=!v}
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();instEv=e;instVis()});
+window.addEventListener("appinstalled",()=>{instEv=null;instVis();toast("✓ App instalada. Búscala en tu pantalla de inicio: «Cobros».")});
+function instalar(){if(instEv){instEv.prompt();instEv.userChoice.finally(()=>{instEv=null;instVis()});return}
+  modal("📲 Instalar la app",esIOS?`<ol><li>Abre esta página en <b>Safari</b>.</li><li>Toca el botón <b>Compartir</b> (el cuadrito con la flecha ↑, abajo).</li><li>Elige <b>“Agregar a pantalla de inicio”</b> y toca <b>Agregar</b>.</li></ol><p class="muted">Te queda el ícono <b>Cobros</b> como cualquier app.</p>`:`<ol><li>Abre esta página en <b>Chrome</b>.</li><li>Toca los <b>tres puntitos ⋮</b> arriba a la derecha.</li><li>Elige <b>“Instalar app”</b> o <b>“Agregar a pantalla de inicio”</b>.</li></ol><p class="muted">Te queda el ícono <b>Cobros</b> como cualquier app.</p>`)}
+$("gInst").onclick=$("bInst").onclick=instalar;instVis();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 $("bOut").onclick=()=>{sdel(sessionStorage,SES);location.reload()};
 (async()=>{
   const src=source();
