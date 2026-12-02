@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Administrar cuentas de clientes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#F3F5F8;--surface:#fff;--ink:#141A24;--muted:#5B6576;--line:#DFE3EA;--accent:#0E6BDB;--accent-ink:#fff;--chip:#E8ECF2;--sale:#C2361F;--ok:#1E7F4E;--tile:#E9EEF6;--warn:#9A6400;
+--display:"Sora","Segoe UI",system-ui,sans-serif;--body:"Inter",system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:1150px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.15}
+.btn{border:0;border-radius:11px;padding:10px 15px;font-weight:600;cursor:pointer;background:var(--chip);color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;position:relative}
+.btn.main{background:var(--accent);color:var(--accent-ink)}
+.btn.ok{background:#1FAF5A;color:#fff}
+.btn.xl{background:#1D6F42;color:#fff}
+.btn.ghost{background:var(--surface);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--sale);border:1px solid var(--line)}
+.btn.small{padding:7px 11px;font-size:.85rem;border-radius:9px}
+.btn:disabled{opacity:.55;cursor:default}
+.bdg{display:inline-block;min-width:20px;padding:1px 6px;border-radius:999px;background:var(--sale);color:#fff;font:700 .72rem var(--body)}
+input,select,textarea{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-width:0}
+textarea{resize:vertical;min-height:70px}
+label{display:block;font-size:.74rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.chk{display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:.9rem;font-weight:500;color:var(--ink)}.chk input{width:18px;height:18px}
+.err{color:var(--sale);font-weight:600;font-size:.9rem;margin:0}
+.muted{color:var(--muted);font-size:.88rem;margin:0}
+.gate{min-height:100vh;display:grid;place-items:center;padding:24px 16px}
+.gate form{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:26px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:14px}
+body.locked .app{display:none}body:not(.locked) .gate{display:none}
+.bar{position:sticky;top:0;z-index:10;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:8px;padding-block:10px;flex-wrap:wrap}
+.bar h1{font-size:1.1rem;margin-right:auto}.bar h1 small{display:block;font:600 .8rem var(--body);color:var(--muted)}
+.status{font-size:.84rem;font-weight:600;color:var(--ok)}.status.dirty{color:var(--warn)}
+.layout{display:grid;grid-template-columns:330px 1fr;gap:20px;padding-block:20px 60px;align-items:start}
+.layout>*{min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px}
+.side{position:sticky;top:80px;display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 100px)}
+.tools{display:flex;gap:8px}.tools select{flex:1}
+.rows{overflow:auto;display:flex;flex-direction:column;gap:4px;margin:0 -6px;padding:0 6px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;border:0;background:transparent;text-align:left;padding:10px;border-radius:10px;cursor:pointer;width:100%}
+.row:hover{background:var(--chip)}.row[aria-current="true"]{background:var(--tile);box-shadow:inset 3px 0 0 var(--accent)}
+.row .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .s{font-size:.8rem;color:var(--muted)}
+.row .v{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.row .v.zero{color:var(--ok);font-weight:600}
+.sum{font-size:.85rem;color:var(--muted);display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}.sum b{color:var(--ink)}
+.empty{text-align:center;color:var(--muted);padding:40px 16px}.empty h2{color:var(--ink);font-size:1.3rem;margin-bottom:8px}
+.editor{display:flex;flex-direction:column;gap:16px}
+.ehead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.ehead h2{font-size:1.4rem;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.codebox{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--tile);border-radius:12px;padding:12px 14px}
+.codebox code{font:700 1.35rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;margin-right:auto}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.kpi span{font-size:.76rem;color:var(--muted);font-weight:600}
+.kpi b{display:block;font-family:var(--display);font-size:1.2rem;font-variant-numeric:tabular-nums}
+.kpi.big{background:var(--tile);border-color:transparent}.kpi.big.zero b{color:var(--ok)}
+h3{font-size:1.05rem;margin-bottom:8px}
+.lines{border-top:1px solid var(--line)}
+.ln{display:grid;grid-template-columns:96px 1fr auto 34px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.ln>*{min-width:0}.ln .d{color:var(--muted);font-size:.84rem}
+.ln .p{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.ln .p.pay{color:var(--ok)}
+.ln .x{width:32px;height:32px;border:0;border-radius:8px;background:var(--chip);cursor:pointer;font-size:1rem}
+.priv{display:block;font-size:.78rem;color:var(--muted)}
+.pendtag{display:inline-block;font-size:.72rem;font-weight:700;color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent);border-radius:999px;padding:1px 8px;margin-left:4px}
+.add{display:grid;grid-template-columns:140px 1fr 140px auto;gap:8px;align-items:end;margin-top:10px;background:var(--bg);border-radius:12px;padding:10px}
+.add>*{min-width:0}
+.none{color:var(--muted);font-size:.9rem;padding:10px 0}
+.note{background:var(--tile);border:1px dashed var(--accent);border-radius:12px;padding:10px 12px;font-size:.9rem;margin:0}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;font-size:.9rem;z-index:80;max-width:calc(100% - 32px);text-align:center}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:41;background:var(--surface);border-radius:18px;padding:22px;width:min(760px,calc(100% - 24px));max-height:calc(100vh - 32px);overflow:auto;display:flex;flex-direction:column;gap:14px}
+.modal ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 12px;font-weight:600;font-size:.85rem;cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tbl{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
+.tbl th{text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:8px;border-bottom:1.5px solid var(--line);position:sticky;top:0;background:var(--surface)}
+.tbl td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl .n{text-align:right;white-space:nowrap}.tbl .g{color:var(--ok);font-weight:700}
+.scroll{max-height:45vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.kk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.kk div{background:var(--tile);border-radius:12px;padding:10px 12px}.kk b{display:block;font:800 1.25rem var(--display);font-variant-numeric:tabular-nums}.kk span{font-size:.8rem;color:var(--muted)}
+.ulist{display:flex;flex-direction:column;gap:8px}
+.urow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.urow b{margin-right:auto}
+.role{font-size:.75rem;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--chip);color:var(--muted)}.role.admin{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
+pre.msg{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0;font:500 .9rem var(--body);max-height:30vh;overflow:auto}
+.back{display:none}
+@media (max-width:900px){.layout{grid-template-columns:1fr}.side{position:static;max-height:none}.layout.editing .side{display:none}.layout:not(.editing) .editor{display:none}.back{display:inline-flex}}
+@media (max-width:640px){.kpis{grid-template-columns:1fr 1fr}.kpi.big{grid-column:1/-1}.add{grid-template-columns:1fr 1fr}.add .wide,.add .btn{grid-column:1/-1}.ln{grid-template-columns:1fr auto 34px}.ln .d{grid-column:1/-1;order:-1;margin-bottom:-6px}.bar .btn{padding:8px 10px;font-size:.85rem}}
+</style>
+</head>
+<body class="locked">
+
+<div class="gate">
+  <form id="gForm" hidden autocomplete="on">
+    <h1>🔒 Clientes</h1>
+    <p class="muted" id="gNeg">Escribe tu contraseña (cada colaborador tiene la suya).</p>
+    <input id="gUser" type="hidden" autocomplete="username" value="clientes">
+    <div><label for="gPass">Contraseña</label><input id="gPass" type="password" autocomplete="current-password" required></div>
+    <label class="chk"><input type="checkbox" id="gShow"> Mostrar contraseña</label>
+    <p class="err" id="gErr" hidden></p>
+    <button class="btn main" id="gBtn">Entrar</button>
+    <button type="button" class="btn ghost small" id="gReset" hidden>Olvidé la contraseña: empezar de cero</button>
+  </form>
+  <form id="sForm" hidden autocomplete="off">
+    <h1>⚙️ Configuración inicial</h1>
+    <p class="muted">Esto se hace una sola vez. Este programa es nuevo y no tiene nada que ver con otros: empieza vacío. Crea tu contraseña de administradora: con ella entras, registras clientes y creas las contraseñas de tus colaboradores.</p>
+    <div><label for="sNeg">Nombre del negocio</label><input id="sNeg" placeholder="Ej. Facturas Karen" required></div>
+    <div><label for="sWa">WhatsApp del negocio (aquí te llegan los abonos de los cobradores)</label><input id="sWa" inputmode="tel" placeholder="8888 8888" required></div>
+    <input id="sUser" type="hidden" value="clientes">
+    <div><label for="sPass">Contraseña (mínimo 6)</label><input id="sPass" type="password" autocomplete="new-password" required></div>
+    <div><label for="sPass2">Repite la contraseña</label><input id="sPass2" type="password" autocomplete="new-password" required></div>
+    <p class="err" id="sErr" hidden></p>
+    <button class="btn main">Crear y entrar</button>
+  </form>
+</div>
+
+<div class="app">
+  <div class="bar"><div class="wrap">
+    <h1 id="bNeg">Cuentas<small id="bUser"></small></h1>
+    <span class="status" id="status"></span>
+    <button class="btn ghost" id="bAbn">💰 Abonos recibidos</button>
+    <button class="btn ghost adm" id="bRec">📥 Recibir abonos</button>
+    <button class="btn ok cob" id="bEnv">📤 Enviar mis abonos <span class="bdg" id="bEnvN" hidden></span></button>
+    <button class="btn ghost adm" id="bUsr">👥 Cobradores</button>
+    <button class="btn ghost adm" id="bBk">💾 Respaldo</button>
+    <button class="btn main adm" id="bPub">⬆ Publicar cambios</button>
+    <button class="btn ghost small" id="bOut">Salir</button>
+  </div></div>
+  <div class="wrap layout" id="layout">
+    <aside class="panel side">
+      <button class="btn main" id="newC">+ Nuevo cliente</button>
+      <input id="q" type="search" placeholder="Buscar nombre o teléfono…" aria-label="Buscar cliente">
+      <div class="tools"><select id="fil" aria-label="Mostrar"><option value="">Todos</option><option value="debe">Con saldo pendiente</option><option value="ok">Al día</option></select>
+        <label class="btn xl small adm" style="margin:0;text-transform:none;letter-spacing:0;font-size:.85rem;color:#fff">📊 Importar Excel<input type="file" id="xFile" accept=".xlsx,.xls,.csv" hidden></label></div>
+      <div class="rows" id="rows"></div>
+      <div class="sum"><span id="sumN"></span><span>Por cobrar: <b id="sumT"></b></span></div>
+    </aside>
+    <section class="panel editor" id="editor"></section>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mT">
+  <h2 id="mT"></h2>
+  <div id="mB" style="display:flex;flex-direction:column;gap:12px"></div>
+  <div class="btns" id="mF"></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>document.write('<script src="datos.js?v='+Date.now()+'"><\/script>')</script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const ENC=new TextEncoder(),DEC=new TextDecoder();
+const DRAFT="kc-borrador",SES="kc-sesion",PEND="kc-pend-",TPLK="kc-recibo";
+const PUB=window.DATOS||null;
+const MON="₡";
+const money=n=>MON+Math.round(+n||0).toLocaleString("es-CR");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const p2=n=>String(n).padStart(2,"0");
+const isoD=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+const today=()=>isoD(new Date());
+const fL=f=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(f||"");return m?`${m[3]}/${m[2]}/${m[1]}`:"sin fecha"};
+const b64=u=>{let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const uid=()=>Date.now().toString(36)+[...rnd(4)].map(x=>x.toString(36)).join("");
+const tel8=t=>{const d=String(t||"").replace(/\D/g,"");return d.length>=8?d.slice(-8):""};
+const fTel=t=>{const x=tel8(t);return x?x.slice(0,4)+"-"+x.slice(4):String(t||"")};
+const normU=s=>String(s||"").trim().toLowerCase();
+const ALF="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function newCode(){let o="";while(o.length<6)for(const b of rnd(16))if(b<248&&o.length<6)o+=ALF[b%31];return o}
+const sget=(st,k)=>{try{return st.getItem(k)}catch(e){return null}};
+const sset=(st,k,v)=>{try{st.setItem(k,v);return true}catch(e){return false}};
+const sdel=(st,k)=>{try{st.removeItem(k)}catch(e){}};
+function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3200)}
+
+// ---------- Cifrado
+const pipe=async(u,t)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(t)).arrayBuffer());
+async function aesEnc(key,obj,zip){let pt=ENC.encode(JSON.stringify(obj)),pre="";
+  if(zip&&window.CompressionStream){try{pt=await pipe(pt,new CompressionStream("gzip"));pre="z."}catch(e){pt=ENC.encode(JSON.stringify(obj))}}
+  const iv=rnd(12);return pre+b64(iv)+"."+b64(new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,pt)))}
+async function aesDec(key,s){const z=s.startsWith("z.");if(z)s=s.slice(2);const[iv,ct]=s.split(".");
+  let pt=new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(iv)},key,unb64(ct)));
+  if(z)pt=await pipe(pt,new DecompressionStream("gzip"));return JSON.parse(DEC.decode(pt))}
+const importAes=raw=>crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"]);
+async function passKey(pass,sal){const base=await crypto.subtle.importKey("raw",ENC.encode("kc-usuario:"+pass),"PBKDF2",false,["deriveBits"]);
+  return importAes(new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:unb64(sal),iterations:200000,hash:"SHA-256"},base,256)))}
+async function cliKey(tel,code,sal){const base=await crypto.subtle.importKey("raw",ENC.encode("kc-cliente:"+tel8(tel)+"|"+String(code).toUpperCase().replace(/[^A-Z0-9]/g,"")),"PBKDF2",false,["deriveBits"]);
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:unb64(sal),iterations:120000,hash:"SHA-256"},base,384));
+  return{id:[...bits.slice(0,12)].map(x=>x.toString(16).padStart(2,"0")).join(""),key:await importAes(bits.slice(16,48))}}
+async function claveUsada(pass,except){for(const x of USERS){if(x===except)continue;try{await aesDec(await passKey(pass,x.sal),x.w);return x}catch(e){}}return null}
+async function makeUser(u,n,rol,pass){const sal=b64(rnd(16));return{u:normU(u),n:n.trim(),rol,sal,w:await aesEnc(await passKey(pass,sal),b64(DKraw))}}
+
+// ---------- Estado
+// DB={neg,wa,gh,cliSal,clientes:[{id,n,tel,ced,nota,code,cargos:[{id,f,d,m}],abonos:[{id,f,m,d,por,fr}],creado}],enviados:[]}
+let DKraw=null,DK=null,USERS=[],DB=null,ME=null,cur=null,dirty=false,PENDS=[],PCLI=[];
+const allC=()=>DB.clientes.concat(PCLI);
+const isAdm=()=>ME&&ME.rol==="admin";
+function readDraft(){try{return JSON.parse(sget(localStorage,DRAFT)||"null")}catch(e){return null}}
+function source(){const d=readDraft();const pt=PUB?Date.parse(PUB.act)||0:0;if(d&&d.t>pt)return{users:d.users,neg:d.neg,db:d.d,draft:true};if(PUB)return{users:PUB.users,neg:PUB.neg,db:PUB.db,draft:false};return null}
+async function saveDraft(){
+  dirty=true;setStatus();
+  try{sset(localStorage,DRAFT,JSON.stringify({t:Date.now(),users:USERS,neg:DB.neg,d:await aesEnc(DK,DB,true)}))||setStatus("⚠ No se pudo guardar en este equipo")}catch(e){}
+}
+async function savePend(){try{sset(localStorage,PEND+ME.u,await aesEnc(DK,{ab:PENDS,cli:PCLI.map(c=>{const{_p,...x}=c;return x})}))}catch(e){}updEnv()}
+function setStatus(m){const s=$("status");if(!isAdm()){s.textContent="";return}s.textContent=m||(dirty?"● Cambios sin publicar":"✓ Todo publicado");s.classList.toggle("dirty",!!dirty||!!m)}
+function updEnv(){const n=PENDS.length+PCLI.length;$("bEnvN").hidden=!n;$("bEnvN").textContent=n}
+const site=()=>/github\.io$/i.test(location.hostname)?location.origin:("https://"+(DB.gh||"TU-USUARIO")+".github.io");
+const ghUser=()=>/github\.io$/i.test(location.hostname)?location.hostname.split(".")[0]:(DB.gh||"");
+const clientAbonos=c=>(c.abonos||[]).map(a=>({a,pend:false})).concat(PENDS.filter(p=>p.cid===c.id).map(a=>({a,pend:true})));
+const totals=c=>{const t=(c.cargos||[]).reduce((s,x)=>s+(+x.m||0),0),p=clientAbonos(c).reduce((s,x)=>s+(+x.a.m||0),0);return{t,p,s:t-p}};
+
+// ---------- Entrada
+const gErr=m=>{$("gErr").textContent=m||"";$("gErr").hidden=!m};
+async function entrar(user,pass){
+  const src=source();if(!src)throw new Error("Todavía no hay datos.");
+  const us=src.users||[];let u=null,raw=null;
+  for(const x of us){try{raw=unb64(await aesDec(await passKey(pass,x.sal),x.w));u=x;break}catch(e){}}
+  if(!u)throw new Error("Contraseña incorrecta.");
+  await abrir(raw,u.u,src);
+}
+async function abrir(raw,uname,src){
+  DKraw=raw;DK=await importAes(raw);USERS=src.users.slice();DB=await aesDec(DK,src.db);
+  DB.clientes=DB.clientes||[];DB.enviados=DB.enviados||[];
+  ME=USERS.find(x=>x.u===uname);if(!ME)throw new Error("Este usuario ya no existe.");
+  dirty=src.draft;
+  PENDS=[];PCLI=[];const pe=sget(localStorage,PEND+ME.u);if(pe){try{const o=await aesDec(DK,pe);if(Array.isArray(o))PENDS=o;else{PENDS=o.ab||[];PCLI=o.cli||[]}}catch(e){PENDS=[];PCLI=[]}}
+  const ya=new Set(),cids=new Set(DB.clientes.map(c=>c.id));DB.clientes.forEach(c=>(c.abonos||[]).forEach(a=>ya.add(a.id)));
+  const antes=PENDS.length+PCLI.length;PENDS=PENDS.filter(p=>!ya.has(p.id));PCLI=PCLI.filter(c=>!cids.has(c.id));PCLI.forEach(c=>c._p=true);if(PENDS.length+PCLI.length!==antes)savePend();
+  if(isAdm()&&(PENDS.length||PCLI.length)){ // si la admin tenía algo pendiente, se pasa directo
+    PCLI.forEach(c=>{delete c._p;DB.clientes.push(c)});PCLI=[];
+    PENDS.forEach(p=>{const c=DB.clientes.find(x=>x.id===p.cid);if(c){const{cid,...a}=p;c.abonos.push(a)}});PENDS=[];savePend();saveDraft();}
+  document.body.classList.remove("locked");
+  document.querySelectorAll(".adm").forEach(e=>e.hidden=!isAdm());document.querySelectorAll(".cob").forEach(e=>e.hidden=isAdm());
+  $("bNeg").firstChild.textContent=DB.neg||"Cuentas";$("bUser").textContent=`${ME.n||ME.u} · ${isAdm()?"Administradora":"Cobrador"}`;
+  document.title=(DB.neg||"Cuentas")+" · Administrar";
+  setStatus();updEnv();cur=null;renderList();renderEditor();
+}
+$("gShow").onchange=e=>$("gPass").type=e.target.checked?"text":"password";
+$("gForm").onsubmit=async e=>{e.preventDefault();gErr("");$("gBtn").disabled=true;$("gBtn").textContent="Entrando…";
+  try{await entrar($("gUser").value,$("gPass").value);$("gPass").value=""}catch(err){gErr(err.message||"No se pudo entrar.")}
+  $("gBtn").disabled=false;$("gBtn").textContent="Entrar"};
+$("sForm").onsubmit=async e=>{e.preventDefault();const er=m=>{$("sErr").textContent=m;$("sErr").hidden=!m};er("");
+  const p=$("sPass").value;if(p.length<6)return er("La contraseña debe tener al menos 6 caracteres.");if(p!==$("sPass2").value)return er("Las contraseñas no coinciden.");
+  if(!tel8($("sWa").value))return er("Escribe el WhatsApp con 8 números.");
+  DKraw=rnd(32);DK=await importAes(DKraw);
+  const neg=$("sNeg").value.trim();
+  DB={neg,wa:tel8($("sWa").value),gh:"",cliSal:b64(rnd(16)),clientes:[],enviados:[]};
+  if(!/^[a-z0-9._@+-]{2,60}$/.test(normU($("sUser").value)))return er("El usuario solo puede tener letras sin tilde, números, punto o guion.");
+  USERS=[await makeUser($("sUser").value,$("sUser").value.trim().toUpperCase(),"admin",p)];
+  await saveDraft();await abrir(DKraw,USERS[0].u,{users:USERS,db:await aesEnc(DK,DB,true),draft:true});
+  toast("¡Listo! Agrega tus clientes y luego toca ⬆ Publicar cambios.");
+};
+$("gReset").onclick=e=>{if(!arm(e.currentTarget,"¿Seguro? Se borra lo de este equipo. Toca otra vez"))return;sdel(localStorage,DRAFT);location.reload()};
+$("bOut").onclick=()=>{sdel(sessionStorage,SES);location.reload()};
+(async()=>{
+  const src=source();
+  if(!src){$("sForm").hidden=false;return}
+  $("gForm").hidden=false;$("gReset").hidden=!!PUB;
+  sdel(sessionStorage,SES);setTimeout(()=>$("gPass").focus(),50);
+})();
+
+// ---------- Lista
+function renderList(){
+  const q=$("q").value.trim().toLowerCase(),qd=q.replace(/\D/g,""),fil=$("fil").value;
+  const list=allC().filter(c=>{const s=totals(c).s;return(!q||[c.n,c.ced,c.code].join(" ").toLowerCase().includes(q)||(qd.length>=3&&tel8(c.tel).includes(qd)))&&(!fil||(fil==="debe")===(s>0))}).sort((a,b)=>String(a.n).localeCompare(String(b.n),"es"));
+  $("rows").innerHTML=list.length?list.map(c=>{const{s}=totals(c);const pe=clientAbonos(c).some(x=>x.pend);return`<button class="row" data-id="${c.id}" aria-current="${cur&&cur.id===c.id}"><div style="min-width:0"><div class="n">${esc(c.n||"Sin nombre")}</div><div class="s">${esc(fTel(c.tel)||"Sin teléfono")}${c._p?' <span class="pendtag">cliente nuevo</span>':""}${pe?' <span class="pendtag">por enviar</span>':""}</div></div><div class="v ${s<=0?"zero":""}">${s<=0?"Al día":money(s)}</div></button>`}).join(""):`<p class="muted" style="padding:10px">${q?"Ningún cliente coincide.":"Todavía no hay clientes."}</p>`;
+  const L=allC();$("sumN").textContent=L.length+(L.length===1?" cliente":" clientes");
+  $("sumT").textContent=money(L.reduce((a,c)=>a+Math.max(0,totals(c).s),0));
+}
+$("rows").onclick=e=>{const b=e.target.closest(".row");if(!b)return;cur=allC().find(c=>c.id===b.dataset.id);renderList();renderEditor();$("layout").classList.add("editing");window.scrollTo(0,0)};
+$("q").oninput=$("fil").onchange=renderList;
+function codeForTel(t,except){const x=tel8(t);if(!x)return null;const o=allC().find(c=>c!==except&&tel8(c.tel)===x);return o?o.code:null}
+$("newC").onclick=()=>{const c={id:"c"+uid(),n:"",tel:"",ced:"",nota:"",code:newCode(),cargos:[],abonos:[],creado:today(),por:ME.n||ME.u};if(isAdm()){DB.clientes.push(c);saveDraft()}else{c._p=true;PCLI.push(c);savePend()}cur=c;renderList();renderEditor();$("layout").classList.add("editing");window.scrollTo(0,0);setTimeout(()=>$("eN")&&$("eN").focus(),30)};
+
+// ---------- Recibo por WhatsApp
+const TPL_DEF="Hola {nombre}, recibimos tu abono de {abono} el {fecha} ({descripcion}). Lo recibió: {cobrador}.\nTu saldo ahora es {saldo}.\nConsulta tu cuenta aquí: {enlace}\n(entra con tu número de teléfono y tu código {codigo})";
+function recibo(c,a){
+  const nom=String(c.n||"").trim().split(/\s+/)[0]||"";
+  const msg=(sget(localStorage,TPLK)||TPL_DEF).replace(/\{nombre\}/g,nom).replace(/\{abono\}/g,money(a.m)).replace(/\{fecha\}/g,fL(a.f)).replace(/\{descripcion\}/g,a.d||"abono").replace(/\{cobrador\}/g,a.por||"").replace(/\{saldo\}/g,money(Math.max(0,totals(c).s))).replace(/\{enlace\}/g,site()+"/#"+c.code).replace(/\{codigo\}/g,c.code);
+  const t=tel8(c.tel);if(!t){toast("Este cliente no tiene teléfono");return}
+  window.open("https://wa.me/506"+t+"?text="+encodeURIComponent(msg),"_blank","noopener");
+  const k=a.id;if(isAdm()&&!DB.enviados.includes(k)){DB.enviados.push(k);saveDraft()}
+}
+
+// ---------- Ficha del cliente
+function renderEditor(){
+  const E=$("editor");
+  if(!cur){E.innerHTML=DB.clientes.length?`<div class="empty"><h2>Elige un cliente</h2><p>Toca un cliente de la lista para ver su saldo${isAdm()?", anotar cargos":""} y registrar abonos.</p></div>`:`<div class="empty"><h2>${isAdm()?"Agrega tu primer cliente":"Todavía no hay clientes"}</h2><p>${isAdm()?"Toca <b>+ Nuevo cliente</b> o <b>📊 Importar Excel</b>.":"Pídele a la administradora que publique los clientes."}</p></div>`;return}
+  const c=cur,{t,p,s}=totals(c),A=isAdm(),E2=A||!!c._p,ro=E2?"":"readonly",sv=()=>c._p?savePend():saveDraft();
+  const by=(x,y)=>String(y.f).localeCompare(String(x.f));
+  const cargos=(c.cargos||[]).map((x,i)=>({x,i})).sort((a,b)=>by(a.x,b.x));
+  const abonos=clientAbonos(c).sort((a,b)=>by(a.a,b.a));
+  E.innerHTML=`
+  <div class="ehead"><button class="btn ghost small back" id="eBack">← Lista</button><h2>${esc(c.n||"Cliente nuevo")}</h2></div>${c._p?'<p class="note">🆕 Cliente nuevo registrado por ti. Se le manda a la administradora junto con tus abonos (📤 Enviar mis abonos).</p>':""}
+  <div class="grid2">
+    <div><label for="eN">Nombre</label><input id="eN" value="${esc(c.n)}" placeholder="Ej. Ana López" ${ro}></div>
+    <div><label for="eT">Teléfono (WhatsApp)</label><input id="eT" value="${esc(c.tel)}" inputmode="tel" placeholder="8888 8888" ${ro}></div>
+    <div><label for="eC">Cédula (opcional)</label><input id="eC" value="${esc(c.ced)}" inputmode="numeric" ${ro}></div>
+  </div>
+  <div><label>Para ver su saldo, el cliente entra con su teléfono y este código</label>
+    <div class="codebox"><code>${esc(c.code)}</code><button class="btn small" id="eCopy">📋 Copiar</button><button class="btn ok small" id="eSend">Enviar por WhatsApp</button>${A?'<button class="btn ghost small" id="eNew">Cambiar código</button>':""}</div>
+    ${A?`<p class="muted" style="margin-top:6px">Todas las cuentas con el mismo teléfono comparten el código, así el cliente ve todos sus saldos juntos. Si el cliente pierde el código o lo comparte, toca <b>Cambiar código</b> y publica.</p>`:""}</div>
+  <div class="kpis"><div class="kpi"><span>Cargos</span><b>${money(t)}</b></div><div class="kpi"><span>Abonado</span><b>${money(p)}</b></div><div class="kpi big ${s<=0?"zero":""}"><span>${s<0?"Saldo a favor":"Saldo pendiente"}</span><b>${s<=0&&s>-1?"Al día":money(Math.abs(s))}</b></div></div>
+  <div><h3>Cargos (lo que debe)</h3>
+    <div class="lines">${cargos.length?cargos.map(({x,i})=>`<div class="ln"><span class="d">${fL(x.f)}</span><span>${esc(x.d||"Cargo")}</span><span class="p">${money(x.m)}</span>${E2?`<button class="x" data-delc="${i}" aria-label="Borrar cargo">×</button>`:"<span></span>"}</div>`).join(""):`<div class="none">Sin cargos.</div>`}</div>
+    ${E2?`<form class="add" id="fC"><div><label for="cF">Fecha</label><input id="cF" type="date" value="${today()}" required></div><div class="wide"><label for="cD">Descripción</label><input id="cD" placeholder="Ej. Factura 123, préstamo, artículo" required></div><div><label for="cM">Monto (${MON})</label><input id="cM" type="number" min="1" step="1" inputmode="numeric" required></div><button class="btn main">Agregar cargo</button></form>`:""}</div>
+  <div><h3>Abonos</h3>
+    <div class="lines">${abonos.length?abonos.map(({a,pend})=>`<div class="ln"><span class="d">${fL(a.f)}</span><span>${a.d?esc(a.d):"Abono"}${pend?'<span class="pendtag">⏳ por enviar</span>':""}<span class="priv">Recibió: ${esc(a.por||"—")}${!pend&&DB.enviados.includes(a.id)?" · ✓ recibo enviado":""}</span></span><span class="p pay">−${money(a.m)}</span><span style="display:flex;gap:4px"><button class="x" data-rec="${a.id}" title="Enviar recibo por WhatsApp" aria-label="Enviar recibo">📲</button>${A||pend?`<button class="x" data-dela="${a.id}" aria-label="Borrar abono">×</button>`:""}</span></div>`).join(""):`<div class="none">Sin abonos todavía.</div>`}</div>
+    <form class="add" id="fA"><div><label for="aF">Fecha</label><input id="aF" type="date" value="${today()}" required></div><div class="wide"><label for="aD">Descripción del pago</label><input id="aD" placeholder="Ej. Cuota 3, SINPE / efectivo" required></div><div><label for="aM">Monto (${MON})</label><input id="aM" type="number" min="1" step="1" inputmode="numeric" required></div><button class="btn ok">Registrar abono</button></form>
+    <p class="muted" style="margin-top:6px">Queda anotado que lo recibió <b>${esc(ME.n||ME.u)}</b>.${A?"":" Al terminar toca <b>📤 Enviar mis abonos</b> para mandárselos a la administradora."}</p></div>
+  ${E2?`<div><label for="eNota">Mensaje que verá el cliente (opcional)</label><textarea id="eNota" placeholder="Ej. Pagos cada quincena.">${esc(c.nota)}</textarea></div>
+  <div class="btns"><button class="btn danger" id="eDel">Borrar este cliente</button></div>`:""}`;
+  $("eBack").onclick=()=>{$("layout").classList.remove("editing");window.scrollTo(0,0)};
+  $("eCopy").onclick=()=>copy(c.code,"Código copiado");
+  $("eSend").onclick=()=>{const tt=tel8(c.tel);if(!tt)return toast("Primero escribe el teléfono del cliente");
+    const msg=`Hola${c.n?" "+c.n.trim().split(/\s+/)[0]:""}, en ${DB.neg||"nuestro negocio"} ya puedes ver tu saldo y tus abonos aquí:\n${site()}/#${c.code}\n\nEntra con tu número de teléfono y tu código: ${c.code}\nNo compartas tu código con nadie.`;
+    window.open("https://wa.me/506"+tt+"?text="+encodeURIComponent(msg),"_blank","noopener");if(dirty&&A)toast("Recuerda publicar para que el código funcione")};
+  if(E2){
+    $("eN").oninput=e=>{c.n=e.target.value;E.querySelector(".ehead h2").textContent=c.n||"Cliente nuevo";renderList();sv()};
+    $("eT").onchange=e=>{c.tel=e.target.value.trim();const k=codeForTel(c.tel,c);if(k&&k!==c.code){c.code=k;toast("Este teléfono ya tenía cuenta: se ligó al mismo código");renderEditor()}renderList();sv()};
+    $("eC").oninput=e=>{c.ced=e.target.value;sv()};
+    $("eNota").oninput=e=>{c.nota=e.target.value;sv()};
+    if($("eNew"))$("eNew").onclick=e=>{const b=e.currentTarget;if(!arm(b,"¿Seguro? El código viejo deja de servir"))return;const nuevo=newCode(),viejo=c.code;DB.clientes.forEach(x=>{if(x.code===viejo&&tel8(x.tel)===tel8(c.tel))x.code=nuevo});c.code=nuevo;saveDraft();renderEditor();toast("Código nuevo. Publica y envíaselo al cliente.")};
+    $("eDel").onclick=e=>{if(!arm(e.currentTarget,"¿Seguro? Toca otra vez para borrar"))return;if(c._p){PCLI=PCLI.filter(x=>x!==c);PENDS=PENDS.filter(x=>x.cid!==c.id);savePend()}else{DB.clientes=DB.clientes.filter(x=>x!==c);saveDraft()}cur=null;renderList();renderEditor();$("layout").classList.remove("editing");toast("Cliente borrado")};
+    $("fC").onsubmit=e=>{e.preventDefault();c.cargos.push({id:uid(),f:$("cF").value,d:$("cD").value.trim(),m:Math.round(+$("cM").value||0)});sv();renderList();renderEditor();toast("Cargo agregado")};
+    E.querySelectorAll("[data-delc]").forEach(b=>b.onclick=()=>{if(!arm(b,"✓"))return;c.cargos.splice(+b.dataset.delc,1);sv();renderList();renderEditor()});
+  }
+  $("fA").onsubmit=e=>{e.preventDefault();const m=Math.round(+$("aM").value||0);if(m<=0)return;
+    const a={id:"a"+uid(),f:$("aF").value,m,d:$("aD").value.trim(),por:ME.n||ME.u,fr:new Date().toISOString()};
+    if(A){c.abonos.push(a);saveDraft()}else{PENDS.push(Object.assign({cid:c.id},a));savePend()}
+    renderList();renderEditor();toast("Abono registrado. Toca 📲 para mandarle el recibo.");
+    const bt=E.querySelector(`[data-rec="${a.id}"]`);if(bt){bt.style.background="#1FAF5A";bt.style.color="#fff"}};
+  E.querySelectorAll("[data-rec]").forEach(b=>b.onclick=()=>{const x=clientAbonos(c).find(y=>y.a.id===b.dataset.rec);if(x)recibo(c,x.a);renderEditor()});
+  E.querySelectorAll("[data-dela]").forEach(b=>b.onclick=()=>{if(!arm(b,"✓"))return;const id=b.dataset.dela;
+    const i=PENDS.findIndex(y=>y.id===id);if(i>=0){PENDS.splice(i,1);savePend()}else if(A){c.abonos=c.abonos.filter(y=>y.id!==id);saveDraft()}renderList();renderEditor()});
+}
+function arm(b,txt){if(b.dataset.armed)return true;b.dataset.armed=1;const o=b.textContent;b.textContent=txt;b.style.background="var(--sale)";b.style.color="#fff";setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=o;b.style.background=b.style.color=""}},3000);return false}
+async function copy(text,ok){
+  try{await navigator.clipboard.writeText(text);toast(ok);return true}catch(e){
+    const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();
+    let r=false;try{r=document.execCommand("copy")}catch(_){}ta.remove();toast(r?ok:"No se pudo copiar. Usa Descargar.");return r}
+}
+function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:type||"text/plain"}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+
+// ---------- Ventana
+function modal(title,html,foot){$("mT").textContent=title;$("mB").innerHTML=html;$("mF").innerHTML=(foot||"")+'<button class="btn ghost" id="mX">Cerrar</button>';$("scrim").hidden=$("modal").hidden=false;$("mX").onclick=cerrar}
+function cerrar(){$("scrim").hidden=$("modal").hidden=true;renderList();renderEditor()}
+$("scrim").onclick=cerrar;document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("modal").hidden)cerrar()});
+
+// ---------- Abonos recibidos (reporte)
+$("bAbn").onclick=()=>{
+  const opts=['<option value="">Todos</option>'].concat(USERS.map(u=>`<option>${esc(u.n||u.u)}</option>`)).join("");
+  modal("💰 Abonos recibidos",`
+   <div class="chips" id="rPer"><button data-p="hoy" aria-pressed="true">Hoy</button><button data-p="7">7 días</button><button data-p="mes">Este mes</button><button data-p="mesant">Mes pasado</button><button data-p="todo">Todo</button><button data-p="rango">📅 Fechas</button></div>
+   <div class="grid2" id="rFechas" hidden><div><label for="rDe">Desde</label><input type="date" id="rDe"></div><div><label for="rA">Hasta</label><input type="date" id="rA"></div></div>
+   <div class="grid2"><div><label for="rPor">Recibido por</label><select id="rPor" ${isAdm()?"":"disabled"}>${opts}</select></div><div><label for="rQ">Cliente</label><input id="rQ" type="search" placeholder="Buscar…"></div></div>
+   <div class="kk" id="rK"></div><div class="scroll"><table class="tbl" id="rT"></table></div>
+   <details><summary style="cursor:pointer;font-weight:600">✏️ Mensaje del recibo</summary><p class="muted" style="margin:6px 0">Puedes usar: {nombre} {abono} {fecha} {descripcion} {cobrador} {saldo} {enlace} {codigo}</p><textarea id="rTpl" style="min-height:120px"></textarea></details>`,
+   isAdm()?'<button class="btn xl" id="rXls">⬇ Descargar en Excel (CSV)</button>':"");
+  let per="hoy";if(!isAdm())$("rPor").value=ME.n||ME.u;
+  $("rTpl").value=sget(localStorage,TPLK)||TPL_DEF;$("rTpl").oninput=e=>sset(localStorage,TPLK,e.target.value);
+  const rango=()=>{const d=new Date();if(per==="hoy")return[today(),today()];if(per==="7"){const a=new Date(d);a.setDate(a.getDate()-6);return[isoD(a),today()]}
+    if(per==="mes")return[isoD(new Date(d.getFullYear(),d.getMonth(),1)),today()];if(per==="mesant")return[isoD(new Date(d.getFullYear(),d.getMonth()-1,1)),isoD(new Date(d.getFullYear(),d.getMonth(),0))];
+    if(per==="rango")return[$("rDe").value||"0000",$("rA").value||$("rDe").value||"9999"];return["0000","9999"]};
+  let vis=[];
+  const draw=()=>{const[i,f]=rango(),por=$("rPor").value,q=$("rQ").value.trim().toLowerCase();vis=[];
+    allC().forEach(c=>clientAbonos(c).forEach(({a,pend})=>{if(a.f>=i&&a.f<=f&&(!por||a.por===por)&&(!q||[c.n,c.tel].join(" ").toLowerCase().includes(q)))vis.push({c,a,pend})}));
+    vis.sort((x,y)=>String(y.a.f).localeCompare(String(x.a.f))||String(y.a.fr).localeCompare(String(x.a.fr)));
+    const tot=vis.reduce((s,x)=>s+x.a.m,0),pc={};vis.forEach(x=>pc[x.a.por||"—"]=(pc[x.a.por||"—"]||0)+x.a.m);
+    $("rK").innerHTML=`<div><b>${money(tot)}</b><span>${vis.length} abono${vis.length===1?"":"s"} en total</span></div>`+Object.entries(pc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><b>${money(v)}</b><span>${esc(k)}</span></div>`).join("");
+    $("rT").innerHTML=vis.length?`<tr><th>Fecha</th><th>Cliente</th><th>Recibió</th><th class="n">Abono</th><th></th></tr>`+vis.map((x,k)=>`<tr><td>${fL(x.a.f)}</td><td><b>${esc(x.c.n)}</b>${x.a.d?`<br><span class="muted">${esc(x.a.d)}</span>`:""}${x.pend?'<span class="pendtag">por enviar</span>':""}</td><td>${esc(x.a.por||"—")}</td><td class="n g">${money(x.a.m)}</td><td><button class="btn ok small" data-k="${k}">📲${DB.enviados.includes(x.a.id)?" ✓":""}</button></td></tr>`).join(""):`<tr><td class="muted" style="padding:14px">No hay abonos en este periodo.</td></tr>`;
+  };
+  $("rT").onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;const x=vis[+b.dataset.k];recibo(x.c,x.a);draw()};
+  $("rPer").onclick=e=>{const b=e.target.closest("button");if(!b)return;per=b.dataset.p;$("rPer").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("rFechas").hidden=per!=="rango";if(per==="rango"&&!$("rDe").value){$("rDe").value=today();$("rA").value=today()}draw()};
+  $("rPor").onchange=$("rQ").oninput=$("rDe").onchange=$("rA").onchange=draw;
+  if($("rXls"))$("rXls").onclick=()=>{const l=[["Fecha","Cliente","Teléfono","Recibió","Nota","Monto"]].concat(vis.map(x=>[fL(x.a.f),x.c.n,fTel(x.c.tel),x.a.por||"",x.a.d||"",x.a.m]));
+    download("abonos-"+today()+".csv","﻿"+l.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\r\n"),"text/csv")};
+  draw();
+};
+
+// ---------- Cobrador: enviar abonos a la administradora
+$("bEnv").onclick=async()=>{
+  if(!PENDS.length&&!PCLI.length)return modal("📤 Enviar mis abonos","<p>No tienes nada por enviar. ✓</p>");
+  if(PCLI.some(c=>!String(c.n).trim()))return toast("Ponle nombre a tus clientes nuevos antes de enviar");
+  const tot=PENDS.reduce((s,p)=>s+p.m,0);
+  const lista=PENDS.map(p=>{const c=allC().find(x=>x.id===p.cid);return`• ${fL(p.f)} ${c?c.n:"?"}: ${money(p.m)}${p.d?" ("+p.d+")":""}`}).join("\n");
+  const lcli=PCLI.map(c=>`• ${c.n} ${fTel(c.tel)}${totals(c).t?" · debe "+money(totals(c).t):""}`).join("\n");
+  const code="KAB1:"+await aesEnc(DK,{por:ME.n||ME.u,list:PENDS,cli:PCLI.map(c=>{const{_p,...x}=c;return x})},true);
+  const txt=`${PCLI.length?`Clientes nuevos de ${ME.n||ME.u} (${PCLI.length})\n${lcli}\n\n`:""}Abonos recibidos por ${ME.n||ME.u} (${PENDS.length}) · Total ${money(tot)}\n${lista||"(ninguno)"}\n\nCódigo para aplicar (no lo cambies):\n${code}`;
+  modal("📤 Enviar mis abonos",`<p class="muted">Mándale este mensaje a la administradora. Ella lo pega en <b>📥 Recibir abonos</b> y quedan aplicados. Cuando ella publique, desaparecen de tu lista de “por enviar”.</p><pre class="msg">${esc(txt)}</pre>`,
+    `<a class="btn ok" target="_blank" rel="noopener" href="https://wa.me/506${DB.wa}?text=${encodeURIComponent(txt)}">💬 Enviar por WhatsApp</a><button class="btn main" id="eCp">📋 Copiar</button>`);
+  $("eCp").onclick=()=>copy(txt,"Copiado. Pégalo en WhatsApp a la administradora.");
+};
+
+// ---------- Admin: recibir abonos de cobradores
+$("bRec").onclick=()=>{
+  modal("📥 Recibir abonos de un cobrador",`<p class="muted">Pega aquí el mensaje que te mandó el cobrador por WhatsApp (completo, con el código KAB1).</p><textarea id="kTxt" style="min-height:130px" placeholder="Pega el mensaje…"></textarea><div id="kRes"></div><p class="err" id="kErr" hidden></p>`,'<button class="btn ok" id="kGo" hidden>✅ Aplicar abonos</button>');
+  let plan=null;
+  $("kTxt").oninput=async()=>{const er=m=>{$("kErr").textContent=m||"";$("kErr").hidden=!m};er("");$("kRes").innerHTML="";$("kGo").hidden=true;plan=null;
+    const m=$("kTxt").value.replace(/\s+/g,"").match(/KAB1:((?:z\.)?[A-Za-z0-9+/=]+\.[A-Za-z0-9+/=]+)/);if(!m)return $("kTxt").value.trim()&&er("No encuentro el código KAB1 en el mensaje.");
+    let o;try{o=await aesDec(DK,m[1])}catch(e){return er("El código está incompleto o es de otro programa.")}
+    const ya=new Set();DB.clientes.forEach(c=>c.abonos.forEach(a=>ya.add(a.id)));
+    const ncli=(o.cli||[]).filter(c=>!DB.clientes.some(x=>x.id===c.id));const tmp=DB.clientes.concat(ncli);
+    const nuevos=[],repe=[],sin=[];o.list.forEach(p=>{const c=tmp.find(x=>x.id===p.cid);if(ya.has(p.id))repe.push(p);else if(!c)sin.push(p);else nuevos.push({c,p})});
+    plan={nuevos,ncli};
+    $("kRes").innerHTML=`<div class="kk">${ncli.length?`<div><b>${ncli.length}</b><span>clientes nuevos: ${ncli.map(c=>esc(c.n)).join(", ")}</span></div>`:""}<div><b>${nuevos.length}</b><span>abonos nuevos de ${esc(o.por)}</span></div><div><b>${money(nuevos.reduce((s,x)=>s+x.p.m,0))}</b><span>total a aplicar</span></div><div><b>${repe.length}</b><span>ya aplicados antes</span></div></div>`+
+      (nuevos.length?`<div class="scroll"><table class="tbl"><tr><th>Fecha</th><th>Cliente</th><th class="n">Monto</th></tr>${nuevos.map(x=>`<tr><td>${fL(x.p.f)}</td><td>${esc(x.c.n)}</td><td class="n g">${money(x.p.m)}</td></tr>`).join("")}</table></div>`:"")+
+      (sin.length?`<p class="err">⚠ ${sin.length} abono(s) son de clientes que ya no existen y no se aplican.</p>`:"");
+    $("kGo").hidden=!nuevos.length&&!ncli.length;$("kGo").textContent=`✅ Aplicar${ncli.length?` ${ncli.length} cliente${ncli.length===1?"":"s"} y`:""} ${nuevos.length} abono${nuevos.length===1?"":"s"}`};
+  $("kGo").onclick=()=>{if(!plan)return;plan.ncli.forEach(c=>DB.clientes.push(c));plan.nuevos.forEach(({c,p})=>{const{cid,...a}=p;c.abonos.push(a)});saveDraft();toast(`Listo: ${plan.ncli.length} clientes y ${plan.nuevos.length} abonos aplicados. Ahora toca ⬆ Publicar cambios.`);cerrar()};
+};
+
+// ---------- Admin: cobradores y ajustes
+$("bUsr").onclick=()=>{
+  const draw=()=>{$("uL").innerHTML=USERS.map((u,i)=>`<div class="urow"><b>${esc(u.n||u.u)}</b><span class="role ${u.rol}">${u.rol==="admin"?"Administradora":"Cobrador"}</span><button class="btn ghost small" data-pw="${i}">🔑 Cambiar clave</button>${u.u!==ME.u?`<button class="btn danger small" data-rm="${i}">Quitar</button>`:""}</div>`).join("")};
+  modal("👥 Cobradores y ajustes",`
+    <p class="muted">Cada colaborador entra solo con <b>su propia contraseña</b> (no puede repetirse) y el programa sabe quién es. Ve todos los clientes y sus saldos, registra abonos con fecha, monto y descripción (queda anotado quién lo recibió) y puede agregar clientes nuevos. No puede borrar ni cambiar clientes que ya existen.</p>
+    <div class="ulist" id="uL"></div>
+    <form class="panel" id="uF" autocomplete="off" style="display:flex;flex-direction:column;gap:10px"><b>➕ Agregar cobrador</b>
+      <div class="grid2"><div><label for="uN">Nombre</label><input id="uN" placeholder="Ej. Juan Pérez" required></div><div><label for="uP">Su contraseña (mínimo 6, distinta a las demás)</label><input id="uP" type="text" autocomplete="new-password" required></div></div>
+      <label class="chk"><input type="checkbox" id="uA"> Que también sea administradora (puede todo)</label>
+      <p class="err" id="uE" hidden></p><div class="btns"><button class="btn main">Agregar</button></div></form>
+    <form class="panel" id="sF" style="display:flex;flex-direction:column;gap:10px"><b>⚙️ Ajustes</b>
+      <div class="grid2"><div><label for="aNeg">Nombre del negocio</label><input id="aNeg" value="${esc(DB.neg)}"></div><div><label for="aWa">WhatsApp del negocio</label><input id="aWa" inputmode="tel" value="${esc(fTel(DB.wa))}"></div>${/github\.io$/i.test(location.hostname)?"":`<div><label for="aGh">Tu usuario de GitHub</label><input id="aGh" value="${esc(DB.gh||"")}" autocapitalize="none"></div>`}</div>
+      <div class="btns"><button class="btn main">Guardar ajustes</button></div></form>
+    <p class="muted">Después de agregar o cambiar claves toca <b>⬆ Publicar cambios</b> para que funcionen en los otros teléfonos. Si quitas a alguien, cámbiales también la clave a los demás por seguridad.</p>`);
+  draw();
+  $("uL").onclick=async e=>{const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.rm){if(!arm(b,"¿Seguro?"))return;USERS.splice(+b.dataset.rm,1);await saveDraft();draw();toast("Usuario quitado. Publica los cambios.");return}
+    if(b.dataset.ren){const u=USERS[+b.dataset.ren];const nu=prompt(`Nuevo usuario para ${u.n||u.u} (se acepta en mayúscula o minúscula):`,u.u.toUpperCase());if(nu==null)return;const v=normU(nu);
+      if(!/^[a-z0-9._@+-]{2,60}$/.test(v))return toast("El usuario solo puede tener letras sin tilde, números, punto, guion o un correo");if(USERS.some(x=>x!==u&&x.u===v))return toast("Ese usuario ya existe");
+      const old=u.u;u.u=v;if(old===ME.u){const pe=sget(localStorage,PEND+old);if(pe){sset(localStorage,PEND+v,pe);sdel(localStorage,PEND+old)}ME=u;$("bUser").textContent=`${ME.n||ME.u} · Administradora`}
+      await saveDraft();draw();toast("Usuario cambiado a "+v.toUpperCase()+". Publica los cambios.");return}
+    if(b.dataset.pw){const u=USERS[+b.dataset.pw];const p=prompt(`Nueva clave para ${u.n||u.u} (mínimo 6):`);if(p==null)return;if(p.length<6)return toast("La clave debe tener al menos 6 caracteres");if(await claveUsada(p,u))return toast("Esa contraseña ya la tiene otra persona. Elige otra.");
+      USERS[+b.dataset.pw]=await makeUser(u.u,u.n,u.rol,p);if(u.u===ME.u)ME=USERS[+b.dataset.pw];await saveDraft();draw();toast("Clave cambiada. Publica los cambios.")}};
+  $("uF").onsubmit=async e=>{e.preventDefault();const er=m=>{$("uE").textContent=m||"";$("uE").hidden=!m};er("");
+    const p=$("uP").value;if(p.length<6)return er("La contraseña debe tener al menos 6 caracteres.");
+    if(await claveUsada(p))return er("Esa contraseña ya la tiene otra persona. Elige otra.");
+    let base=normU($("uN").value).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,".").replace(/^\.|\.$/g,"")||"colaborador",u=base,k=2;while(USERS.some(x=>x.u===u))u=base+k++;
+    USERS.push(await makeUser(u,$("uN").value,$("uA").checked?"admin":"cobrador",p));await saveDraft();draw();
+    const nm=$("uN").value.trim();e.target.reset();toast(`${nm} agregado. Publica y dale su contraseña.`)};
+  $("sF").onsubmit=e=>{e.preventDefault();DB.neg=$("aNeg").value.trim();const w=tel8($("aWa").value);if(w)DB.wa=w;if($("aGh"))DB.gh=$("aGh").value.trim();saveDraft();$("bNeg").firstChild.textContent=DB.neg||"Cuentas";toast("Ajustes guardados")};
+};
+
+// ---------- Armar datos.js
+async function armar(prog){
+  const act=new Date().toISOString(),cuentas={},grupos=new Map();
+  DB.clientes.forEach(c=>{const t=tel8(c.tel);if(!t||!c.code)return;const k=t+"|"+c.code;if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(c)});
+  let i=0;
+  for(const[k,lista]of grupos){i++;prog&&prog(`Protegiendo cuenta ${i} de ${grupos.size}…`);
+    const ck=await cliKey(k.split("|")[0],k.split("|")[1],DB.cliSal);
+    cuentas[ck.id]=await aesEnc(ck.key,{n:lista[0].n,act,cuentas:lista.map(c=>({t:c.n,nota:c.nota||"",cargos:c.cargos.map(x=>({f:x.f,d:x.d,m:x.m})),abonos:c.abonos.map(x=>({f:x.f,m:x.m,d:x.d,por:x.por}))}))});
+  }
+  const out={v:1,neg:DB.neg,wa:DB.wa,act,sal:DB.cliSal,users:USERS,db:await aesEnc(DK,DB,true),cuentas};
+  return{act,text:`// Cuentas de ${DB.neg||"clientes"} — generado el ${new Date().toLocaleString("es-CR")}.\n// Todo va cifrado. Edítalo solo desde admin.html\nwindow.DATOS = ${JSON.stringify(out)};\n`,db:out.db};
+}
+$("bPub").onclick=async()=>{
+  const bad=DB.clientes.find(c=>!String(c.n).trim());if(bad){cur=bad;renderList();renderEditor();$("layout").classList.add("editing");return toast("Ponle nombre a este cliente antes de publicar")}
+  const sinTel=DB.clientes.filter(c=>!tel8(c.tel)).length;
+  modal("⬆ Publicar cambios",'<p class="muted" id="pW">Preparando…</p>');
+  try{
+    const r=await armar(t=>$("pW").textContent=t);
+    sset(localStorage,DRAFT,JSON.stringify({t:Date.parse(r.act),users:USERS,neg:DB.neg,d:r.db}));
+    const gh=ghUser(),first=!PUB,repo=`https://github.com/${gh}/${gh}.github.io`;
+    $("mB").innerHTML=`<p class="muted">${DB.clientes.length} cliente${DB.clientes.length===1?"":"s"} y ${USERS.length} usuario${USERS.length===1?"":"s"} listos.${sinTel?` ⚠ ${sinTel} cliente${sinTel===1?"":"s"} sin teléfono no podrán ver su saldo.`:""}</p>
+      ${gh?"":'<p class="err">Falta tu usuario de GitHub: ponlo en 👥 Cobradores → Ajustes.</p>'}
+      <ol><li>Toca <b>Copiar archivo</b>.<div class="btns" style="margin-top:8px"><button class="btn main" id="pC">📋 Copiar archivo</button><button class="btn ghost small" id="pD">⬇ Descargar</button></div></li>
+      <li>Toca <b>Abrir GitHub</b>.<div class="btns" style="margin-top:8px"><a class="btn ok" target="_blank" rel="noopener" href="${first?repo+"/new/main?filename=datos.js":repo+"/edit/main/datos.js"}">Abrir GitHub (${first?"crear":"editar"} datos.js)</a></div></li>
+      <li>${first?"En el cuadro grande toca y <b>pega</b>.":"En el cuadro grande <b>borra todo</b> (Ctrl+A y Suprimir, o mantén presionado → Seleccionar todo) y luego <b>pega</b>."}</li>
+      <li>Toca el botón verde <b>Commit changes…</b> y otra vez <b>Commit changes</b>.</li>
+      <li>Espera 1 o 2 minutos. Los cobradores y los clientes ya ven todo nuevo.</li></ol>`;
+    $("pC").onclick=()=>copy(r.text,"Archivo copiado. Ahora abre GitHub.");$("pD").onclick=()=>download("datos.js",r.text,"text/javascript");
+    dirty=false;setStatus("Pega en GitHub para terminar");
+  }catch(e){$("mB").innerHTML='<p class="err">No se pudo preparar el archivo. Cierra e intenta otra vez.</p>'}
+};
+
+// ---------- Respaldo
+$("bBk").onclick=()=>{
+  modal("💾 Respaldo",`<p class="muted">Descarga un archivo con todos los clientes, abonos y usuarios (va cifrado: solo se abre con este programa). Guárdalo en tu correo o en Drive.</p>
+   <div class="btns"><button class="btn main" id="bkD">⬇ Descargar respaldo</button></div>
+   <label for="bkF" style="margin-top:8px">Restaurar desde un respaldo</label><input type="file" id="bkF" accept=".js,.txt"><p class="err" id="bkE" hidden></p>`);
+  $("bkD").onclick=async()=>{const r=await armar();download("respaldo-"+today()+".js",r.text,"text/javascript");toast("Respaldo descargado")};
+  $("bkF").onchange=async e=>{const f=e.target.files[0];if(!f)return;const er=m=>{$("bkE").textContent=m;$("bkE").hidden=!m};
+    try{const t=await f.text();const o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));const db=await aesDec(DK,o.db);
+      if(!confirm(`¿Reemplazar todo por el respaldo (${db.clientes.length} clientes)?`))return;DB=db;USERS=o.users;ME=USERS.find(x=>x.u===ME.u)||ME;await saveDraft();toast("Respaldo restaurado. Publica los cambios.");cerrar()}
+    catch(err){er("Ese archivo no es un respaldo de este programa.")}};
+};
+
+// ---------- Importar Excel (columnas: Nombre, Teléfono, Saldo; opcional Cédula, Detalle)
+const XLSX_URL="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+const cargarXLSX=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const t=document.createElement("script");t.src=XLSX_URL;t.onload=ok;t.onerror=()=>no(new Error("No se pudo cargar el lector de Excel. Revisa tu internet."));document.head.appendChild(t)});
+$("xFile").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  modal("📊 Importar clientes desde Excel",`<p class="muted">Leyendo ${esc(f.name)}…</p>`,'<button class="btn main" id="xGo" hidden>Importar</button>');
+  try{
+    await cargarXLSX();const wb=XLSX.read(await f.arrayBuffer());const ws=wb.Sheets[wb.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""});
+    let h=-1,col={};
+    for(let r=0;r<Math.min(rows.length,15)&&h<0;r++){const c={};rows[r].forEach((v,i)=>{const s=String(v).toLowerCase();
+      if(c.n==null&&/nombre|cliente/.test(s))c.n=i;else if(c.t==null&&/tel|cel|whats|n[uú]mero/.test(s))c.t=i;else if(c.s==null&&/saldo|debe|deuda|monto|total|pendiente/.test(s))c.s=i;else if(c.c==null&&/c[eé]dula/.test(s))c.c=i;else if(c.d==null&&/detalle|descrip|concepto|nota|art[ií]culo/.test(s))c.d=i});
+      if(c.n!=null&&c.s!=null){h=r;col=c}}
+    if(h<0)throw new Error("No encontré las columnas. La primera fila debe decir: Nombre, Teléfono y Saldo.");
+    const nuevos=[],repe=[];
+    rows.slice(h+1).forEach(r=>{const n=String(r[col.n]||"").trim();const s=Math.round(+String(r[col.s]).replace(/[^\d.-]/g,"")||0);if(!n)return;
+      const t=col.t!=null?String(r[col.t]||"").trim():"";const ex=DB.clientes.find(c=>normU(c.n)===normU(n)&&tel8(c.tel)===tel8(t));
+      (ex?repe:nuevos).push({n,t,s,c:col.c!=null?String(r[col.c]||"").trim():"",d:col.d!=null?String(r[col.d]||"").trim():""})});
+    $("mB").innerHTML=`<div class="kk"><div><b>${nuevos.length}</b><span>clientes nuevos</span></div><div><b>${money(nuevos.reduce((a,x)=>a+x.s,0))}</b><span>saldo total</span></div><div><b>${repe.length}</b><span>ya existen (no se repiten)</span></div></div>
+      ${nuevos.length?`<div class="scroll"><table class="tbl"><tr><th>Nombre</th><th>Teléfono</th><th class="n">Saldo</th></tr>${nuevos.map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(fTel(x.t))||'<span class="err">sin teléfono</span>'}</td><td class="n">${money(x.s)}</td></tr>`).join("")}</table></div>`:""}
+      <p class="muted">Cada cliente queda con un cargo “Saldo inicial” por ese monto y recibe su código.</p>`;
+    $("xGo").hidden=!nuevos.length;$("xGo").textContent=`Importar ${nuevos.length} cliente${nuevos.length===1?"":"s"}`;
+    $("xGo").onclick=()=>{nuevos.forEach(x=>{const c={id:"c"+uid(),n:x.n,tel:x.t,ced:x.c,nota:"",code:codeForTel(x.t)||newCode(),cargos:x.s>0?[{id:uid(),f:today(),d:x.d||"Saldo inicial",m:x.s}]:[],abonos:[],creado:today()};DB.clientes.push(c)});
+      saveDraft();toast(`${nuevos.length} clientes importados. Ahora toca ⬆ Publicar cambios.`);cerrar()};
+  }catch(err){$("mB").innerHTML=`<p class="err">${esc(err.message||"No se pudo leer el archivo.")}</p>`}
+};
+})();
+</script>
+</body>
+</html>
