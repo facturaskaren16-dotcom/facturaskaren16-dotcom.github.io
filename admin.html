@@ -140,7 +140,7 @@ pre.msg{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);b
     <button class="btn ok adm" id="bPub">⬆ Publicar cambios</button>
     <button class="btn ghost small" id="bOut">Salir</button>
   </div></div>
-  <div class="wrap"><nav class="tabs" aria-label="Secciones"><a href="#clientes" id="tCli" aria-current="page">👥 Clientes</a><a href="#registro" id="tReg">🧾 Mi registro</a><a href="#cobros" id="tCob">📒 Cobros</a></nav></div>
+  <div class="wrap"><nav class="tabs" aria-label="Secciones"><a href="#clientes" id="tCli" aria-current="page">👥 Clientes</a><a href="#registro" id="tReg">🧾 Registro</a><a href="#cobros" id="tCob">📒 Cobros</a></nav></div>
   <div class="wrap pagos" id="regPage" hidden></div>
   <div class="wrap pagos" id="cobPage" hidden></div>
   <div class="wrap layout" id="layout">
@@ -438,7 +438,7 @@ function cobRender(){
     const kp=all;vis=all.filter(x=>est==="todos"?true:est===""?x.s>0:x.e===est);
     vis.sort((a,b)=>o==="n"?String(a.c.n).localeCompare(String(b.c.n),"es"):o==="d"?(b.d??-1)-(a.d??-1):o==="u"?String(b.u?b.u.f:"").localeCompare(String(a.u?a.u.f:"")):b.s-a.s);
     const abP=por?kp.reduce((a,x)=>a+clientAbonos(x.c).filter(y=>y.a.por===por).reduce((s,y)=>s+y.a.m,0),0):kp.reduce((a,x)=>a+x.p,0);
-    $("cK").innerHTML=`<div><b>${money(kp.reduce((a,x)=>a+Math.max(0,x.s),0))}</b><span>por cobrar</span></div><div><b>${money(abP)}</b><span>abonado${por?" por "+esc(por):" en total"}</span></div><div><b>${kp.filter(x=>x.s>0).length}</b><span>clientes con saldo</span></div><div><b>${kp.filter(x=>x.e==="r").length}</b><span>atrasados</span></div>`;
+    $("cK").innerHTML=`<div><b>${money(kp.reduce((a,x)=>a+Math.max(0,x.s),0))}</b><span>por cobrar</span></div><div><b>${money(abP)}</b><span>abonado${por?" por "+esc(por):" en total"}</span></div><div><b>${kp.filter(x=>x.s>0).length}</b><span>clientes con saldo</span></div><div><b>${kp.filter(x=>x.e==="r").length}</b><span>atrasados</span></div>`+(por?"":(()=>{const pc={};kp.forEach(x=>clientAbonos(x.c).forEach(({a})=>pc[a.por||"—"]=(pc[a.por||"—"]||0)+a.m));return Object.entries(pc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><b>${money(v)}</b><span>👤 recogió ${esc(k)}</span></div>`).join("")})());
     $("cT").innerHTML=`<tr><th>Cliente</th><th class="n">Cargos</th><th class="n">Abonado</th><th class="n">Saldo</th><th>Último abono</th><th class="n">Días</th><th>Estado</th></tr>`+(vis.length?vis.map((x,i)=>`<tr><td><a data-i="${i}">${esc(x.c.n||"Sin nombre")}</a><br><span class="muted">${esc(fTel(x.c.tel))} · ${x.n} abono${x.n===1?"":"s"}</span></td><td class="n">${money(x.t)}</td><td class="n g">${money(x.p)}</td><td class="n"><b>${money(Math.max(0,x.s))}</b></td><td>${x.u?`${fL(x.u.f)} · <b class="g">${money(x.u.m)}</b><br><span class="muted">${esc(x.u.d||"")}${x.u.por?" · "+esc(x.u.por):""}</span>`:'<span class="muted">—</span>'}</td><td class="n">${x.d??"—"}</td><td><span class="est ${x.e}">${EL[x.e]}</span></td></tr>`).join("")+`<tr><td><b>Total (${vis.length})</b></td><td class="n"><b>${money(vis.reduce((a,x)=>a+x.t,0))}</b></td><td class="n g"><b>${money(vis.reduce((a,x)=>a+x.p,0))}</b></td><td class="n"><b>${money(vis.reduce((a,x)=>a+Math.max(0,x.s),0))}</b></td><td colspan="3"></td></tr>`:'<tr><td class="muted" style="padding:14px">No hay clientes con ese filtro.</td></tr>');
   };
   $("cT").onclick=e=>{const a=e.target.closest("[data-i]");if(!a)return;cur=vis[+a.dataset.i].c;location.hash="clientes";$("layout").classList.add("editing");window.scrollTo(0,0)};
@@ -450,36 +450,36 @@ function cobRender(){
 function route(){const h=location.hash==="#cobros"?"cob":location.hash==="#registro"?"reg":"cli";
   $("layout").hidden=h!=="cli";$("cobPage").hidden=h!=="cob";$("regPage").hidden=h!=="reg";
   [["tCli","cli"],["tCob","cob"],["tReg","reg"]].forEach(([id,k])=>$(id).setAttribute("aria-current",h===k?"page":"false"));
-  $("tReg").textContent=isAdm()?"🧾 Registro":"🧾 Mi registro";
+  $("tReg").textContent="🧾 Registro";
   document.title=({cli:"Clientes",cob:"Cobros",reg:"Registro"})[h]+" · "+(DB&&DB.neg||"Cuentas");
   if(h==="cob")cobRender();else if(h==="reg")regRender();else{renderList();renderEditor()}}
 let regPer="hoy";
 function regRender(){
   const A=isAdm(),yo=ME.n||ME.u,P=$("regPage");
-  const prev={q:$("rgQ")?$("rgQ").value:"",por:$("rgPor")?$("rgPor").value:(A?"":yo),de:$("rgDe")?$("rgDe").value:today(),a:$("rgA")?$("rgA").value:today()};
-  P.innerHTML=`<div class="ctop"><h2 class="ptit">🧾 ${A?"Registro de abonos":"Mi registro de abonos"}</h2><button class="btn xl" id="rgX">⬇ Descargar en Excel</button></div>
+  const prev={q:$("rgQ")?$("rgQ").value:"",por:$("rgPor")?$("rgPor").value:"",de:$("rgDe")?$("rgDe").value:today(),a:$("rgA")?$("rgA").value:today()};
+  P.innerHTML=`<div class="ctop"><h2 class="ptit">🧾 Registro de abonos</h2><button class="btn xl" id="rgX">⬇ Descargar en Excel</button></div>
    <div class="panel" style="display:flex;flex-direction:column;gap:12px">
-    <p class="muted">${A?"Cada rebajo que hicieron tú y tus colaboradores":"Cada rebajo que hiciste"}: fecha, hora, cliente, abono y el saldo que quedó. Con 📲 le mandas el recibo al cliente por WhatsApp.</p>
+    <p class="muted">Cada rebajo de todos: fecha, hora, cliente, quién lo recibió, abono y el saldo que quedó. Elige un colaborador para ver solo lo suyo. Con 📲 le mandas el recibo al cliente por WhatsApp.</p>
     <div class="chips" id="rgP">${[["hoy","Hoy"],["ayer","Ayer"],["7","7 días"],["mes","Este mes"],["mesant","Mes pasado"],["todo","Todo"],["rango","📅 Fechas"]].map(([k,l])=>`<button data-p="${k}" aria-pressed="${regPer===k}">${l}</button>`).join("")}</div>
     <div class="grid2">${regPer==="rango"?`<div><label for="rgDe">Desde</label><input type="date" id="rgDe" value="${esc(prev.de)}"></div><div><label for="rgA">Hasta</label><input type="date" id="rgA" value="${esc(prev.a)}"></div>`:""}
      <div><label for="rgQ">Cliente</label><input id="rgQ" type="search" placeholder="Nombre o teléfono…" value="${esc(prev.q)}"></div>
-     ${A?`<div><label for="rgPor">Colaborador</label><select id="rgPor"><option value="">Todos</option>${USERS.map(u=>`<option ${prev.por===(u.n||u.u)?"selected":""}>${esc(u.n||u.u)}</option>`).join("")}</select></div>`:""}</div>
+     <div><label for="rgPor">Colaborador</label><select id="rgPor"><option value="">Todos</option>${USERS.map(u=>`<option value="${esc(u.n||u.u)}" ${prev.por===(u.n||u.u)?"selected":""}>${esc(u.n||u.u)}${(u.n||u.u)===yo?" (yo)":""}</option>`).join("")}</select></div></div>
     <div class="kk" id="rgK"></div>
     <div class="scroll" style="max-height:65vh"><table class="tbl" id="rgT" style="min-width:720px"></table></div></div>`;
   const d=new Date(),rango=()=>{if(regPer==="hoy")return[today(),today()];if(regPer==="ayer"){const a=new Date(d);a.setDate(a.getDate()-1);return[isoD(a),isoD(a)]}
     if(regPer==="7"){const a=new Date(d);a.setDate(a.getDate()-6);return[isoD(a),today()]}if(regPer==="mes")return[isoD(new Date(d.getFullYear(),d.getMonth(),1)),today()];
     if(regPer==="mesant")return[isoD(new Date(d.getFullYear(),d.getMonth()-1,1)),isoD(new Date(d.getFullYear(),d.getMonth(),0))];if(regPer==="rango")return[$("rgDe").value||"0000",$("rgA").value||"9999"];return["0000","9999"]};
   let vis=[];
-  const draw=()=>{const[i,f]=rango(),q=$("rgQ").value.trim().toLowerCase(),qd=q.replace(/\D/g,""),por=A?$("rgPor").value:yo;vis=[];
+  const draw=()=>{const[i,f]=rango(),q=$("rgQ").value.trim().toLowerCase(),qd=q.replace(/\D/g,""),por=$("rgPor").value.replace(/ \(yo\)$/,"");vis=[];
     allC().forEach(c=>{const L=ledger(c);clientAbonos(c).forEach(({a,pend})=>{if(a.f>=i&&a.f<=f&&(!por||a.por===por)&&(!q||String(c.n).toLowerCase().includes(q)||(qd.length>=3&&tel8(c.tel).includes(qd)))){const l=L.find(m=>m.id===a.id);vis.push({c,a,pend,s:l?l.s:0})}})});
     vis.sort((x,y)=>String(y.a.f).localeCompare(String(x.a.f))||String(y.a.fr).localeCompare(String(x.a.fr)));
     const tot=vis.reduce((s,x)=>s+x.a.m,0),pc={};vis.forEach(x=>pc[x.a.por||"—"]=(pc[x.a.por||"—"]||0)+x.a.m);
-    $("rgK").innerHTML=`<div><b>${money(tot)}</b><span>${vis.length} abono${vis.length===1?"":"s"}</span></div><div><b>${new Set(vis.map(x=>x.c.id)).size}</b><span>clientes</span></div>`+(A&&!por?Object.entries(pc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><b>${money(v)}</b><span>${esc(k)}</span></div>`).join(""):"");
-    $("rgT").innerHTML=`<tr><th>Fecha y hora</th><th>Cliente</th><th>Detalle</th>${A?"<th>Recibió</th>":""}<th class="n">Abono</th><th class="n">Saldo quedó</th><th></th></tr>`+(vis.length?vis.map((x,k)=>`<tr><td style="white-space:nowrap">${fL(x.a.f)}<br><span class="muted">${horaDe(x.a)||""}</span></td><td><b>${esc(x.c.n)}</b><br><span class="muted">${esc(fTel(x.c.tel))}</span></td><td>${esc(x.a.d||"Abono")}${x.pend?'<span class="pendtag">por enviar</span>':""}</td>${A?`<td>${esc(x.a.por||"")}</td>`:""}<td class="n g" data-l="Abono">−${money(x.a.m)}</td><td class="n" data-l="Saldo quedó"><b>${money(Math.max(0,x.s))}</b></td><td style="white-space:nowrap"><button class="btn ok small" data-k="${k}" title="Enviar recibo">📲 Recibo${DB.enviados.includes(x.a.id)?" ✓":""}</button> <button class="btn ghost small" data-s="${k}" title="Enviar saldo">📲 Saldo</button></td></tr>`).join(""):`<tr><td class="muted" style="padding:14px">No hay abonos en este periodo.</td></tr>`);
+    $("rgK").innerHTML=`<div><b>${money(tot)}</b><span>${vis.length} abono${vis.length===1?"":"s"}</span></div><div><b>${new Set(vis.map(x=>x.c.id)).size}</b><span>clientes</span></div>`+(!por?Object.entries(pc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><b>${money(v)}</b><span>${esc(k)}</span></div>`).join(""):"");
+    $("rgT").innerHTML=`<tr><th>Fecha y hora</th><th>Cliente</th><th>Detalle</th><th>Recibió</th><th class="n">Abono</th><th class="n">Saldo quedó</th><th></th></tr>`+(vis.length?vis.map((x,k)=>`<tr><td style="white-space:nowrap">${fL(x.a.f)}<br><span class="muted">${horaDe(x.a)||""}</span></td><td><b>${esc(x.c.n)}</b><br><span class="muted">${esc(fTel(x.c.tel))}</span></td><td>${esc(x.a.d||"Abono")}${x.pend?'<span class="pendtag">por enviar</span>':""}</td><td>👤 ${esc(x.a.por||"")}</td><td class="n g" data-l="Abono">−${money(x.a.m)}</td><td class="n" data-l="Saldo quedó"><b>${money(Math.max(0,x.s))}</b></td><td style="white-space:nowrap"><button class="btn ok small" data-k="${k}" title="Enviar recibo">📲 Recibo${DB.enviados.includes(x.a.id)?" ✓":""}</button> <button class="btn ghost small" data-s="${k}" title="Enviar saldo">📲 Saldo</button></td></tr>`).join(""):`<tr><td class="muted" style="padding:14px">No hay abonos en este periodo.</td></tr>`);
   };
   $("rgT").onclick=e=>{const b=e.target.closest("[data-k],[data-s]");if(!b)return;if(b.dataset.k){const x=vis[+b.dataset.k];recibo(x.c,x.a);draw()}else saldoWa(vis[+b.dataset.s].c)};
   $("rgP").onclick=e=>{const b=e.target.closest("button");if(!b)return;regPer=b.dataset.p;regRender()};
-  $("rgQ").oninput=draw;if($("rgPor"))$("rgPor").onchange=draw;if($("rgDe")){$("rgDe").onchange=draw;$("rgA").onchange=draw}
+  $("rgQ").oninput=draw;$("rgPor").onchange=draw;if($("rgDe")){$("rgDe").onchange=draw;$("rgA").onchange=draw}
   $("rgX").onclick=()=>{const l=[["Fecha","Hora","Cliente","Teléfono","Detalle","Recibió","Abono","Saldo quedó"]].concat(vis.map(x=>[fL(x.a.f),horaDe(x.a),x.c.n,fTel(x.c.tel),x.a.d||"",x.a.por||"",x.a.m,Math.max(0,x.s)]));download("registro-"+today()+".csv",csv(l),"text/csv")};
   draw();
 }
@@ -618,6 +618,7 @@ async function guardar(auto){
   finally{guardando=false;$("bSave").disabled=false;$("bSave").textContent="💾 Guardar"}
 }
 $("bSave").onclick=()=>guardar(false);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&DB&&DIRECT()&&!dirty&&!guardando)sincronizar(true)});
 setInterval(()=>{if(DB&&DIRECT()&&!dirty&&!guardando&&$("modal").hidden&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||""))sincronizar(true)},60000);
 function conectar(){
   modal("💾 Conectar el botón Guardar (una sola vez)",`<p class="muted">Para que 💾 Guardar funcione solo, el programa necesita una <b>llave de GitHub</b>. Se hace una vez y ya.</p>
