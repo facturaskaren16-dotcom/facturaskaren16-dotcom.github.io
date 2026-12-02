@@ -218,6 +218,10 @@ async function makeUser(u,n,rol,pass){const sal=b64(rnd(16));return{mt:Date.now(
 // DB={neg,wa,gh,cliSal,clientes:[{id,n,tel,ced,nota,code,cargos:[{id,f,d,m}],abonos:[{id,f,m,d,por,fr}],creado}],enviados:[]}
 let DKraw=null,DK=null,USERS=[],DB=null,ME=null,cur=null,dirty=false,PENDS=[],PCLI=[];
 const allC=()=>DB.clientes.concat(PCLI);
+const cobs=()=>USERS.filter(u=>u.rol!=="admin");
+const nomU=u=>{const x=USERS.find(y=>y.u===u);return x?(x.n||x.u):u};
+const tieneAsig=()=>allC().some(c=>(c.asig||[]).includes(ME.u));
+const misC=()=>ME.rol==="admin"||!tieneAsig()?allC():allC().filter(c=>(c.asig||[]).includes(ME.u)||c.cre===ME.u);
 const isAdm=()=>ME&&ME.rol==="admin";
 const DIRECT=()=>!!(DB&&DB.gtok);
 const delMark=id=>{DB.del=DB.del||[];if(!DB.del.includes(id))DB.del.push(id)};
@@ -290,15 +294,15 @@ $("bOut").onclick=()=>{sdel(sessionStorage,SES);location.reload()};
 // ---------- Lista
 function renderList(){
   const q=$("q").value.trim().toLowerCase(),qd=q.replace(/\D/g,""),fil=$("fil").value;
-  const list=allC().filter(c=>{const s=totals(c).s;return(!q||[c.n,c.ced,c.code].join(" ").toLowerCase().includes(q)||(qd.length>=3&&tel8(c.tel).includes(qd)))&&(!fil||(fil==="debe")===(s>0))}).sort((a,b)=>String(a.n).localeCompare(String(b.n),"es"));
-  $("rows").innerHTML=list.length?list.map(c=>{const{s}=totals(c);const pe=clientAbonos(c).some(x=>x.pend);return`<button class="row" data-id="${c.id}" aria-current="${cur&&cur.id===c.id}"><div style="min-width:0"><div class="n">${esc(c.n||"Sin nombre")}</div><div class="s">${esc(fTel(c.tel)||"Sin teléfono")}${c._p?' <span class="pendtag">cliente nuevo</span>':""}${pe?' <span class="pendtag">por enviar</span>':""}</div></div><div class="v ${s<=0?"zero":""}">${s<=0?"Al día":money(s)}</div></button>`}).join(""):`<p class="muted" style="padding:10px">${q?"Ningún cliente coincide.":"Todavía no hay clientes."}</p>`;
-  const L=allC();$("sumN").textContent=L.length+(L.length===1?" cliente":" clientes");
+  const list=misC().filter(c=>{const s=totals(c).s;return(!q||[c.n,c.ced,c.code].join(" ").toLowerCase().includes(q)||(qd.length>=3&&tel8(c.tel).includes(qd)))&&(!fil||(fil==="debe")===(s>0))}).sort((a,b)=>String(a.n).localeCompare(String(b.n),"es"));
+  $("rows").innerHTML=list.length?list.map(c=>{const{s}=totals(c);const pe=clientAbonos(c).some(x=>x.pend);return`<button class="row" data-id="${c.id}" aria-current="${cur&&cur.id===c.id}"><div style="min-width:0"><div class="n">${esc(c.n||"Sin nombre")}</div><div class="s">${esc(fTel(c.tel)||"Sin teléfono")}${isAdm()&&(c.asig||[]).length?" · 👤 "+esc(c.asig.map(nomU).join(", ")):""}${c._p?' <span class="pendtag">cliente nuevo</span>':""}${pe?' <span class="pendtag">por enviar</span>':""}</div></div><div class="v ${s<=0?"zero":""}">${s<=0?"Al día":money(s)}</div></button>`}).join(""):`<p class="muted" style="padding:10px">${q?"Ningún cliente coincide.":"Todavía no hay clientes."}</p>`;
+  const L=misC();$("sumN").textContent=L.length+(L.length===1?" cliente":" clientes")+(!isAdm()&&tieneAsig()?(L.length===1?" asignado":" asignados"):"");
   $("sumT").textContent=money(L.reduce((a,c)=>a+Math.max(0,totals(c).s),0));
 }
 $("rows").onclick=e=>{const b=e.target.closest(".row");if(!b)return;cur=allC().find(c=>c.id===b.dataset.id);renderList();renderEditor();$("layout").classList.add("editing");window.scrollTo(0,0)};
 $("q").oninput=$("fil").onchange=renderList;
 function codeForTel(t,except){const x=tel8(t);if(!x)return null;const o=allC().find(c=>c!==except&&tel8(c.tel)===x);return o?o.code:null}
-$("newC").onclick=()=>{const c={id:"c"+uid(),n:"",tel:"",ced:"",nota:"",code:newCode(),cargos:[],abonos:[],creado:today(),por:ME.n||ME.u};if(isAdm()||DIRECT()){c.cre=ME.u;c.mt=Date.now();if(!isAdm())c._nv=1;DB.clientes.push(c);saveDraft()}else{c._p=true;PCLI.push(c);savePend()}cur=c;renderList();renderEditor();$("layout").classList.add("editing");window.scrollTo(0,0);setTimeout(()=>$("eN")&&$("eN").focus(),30)};
+$("newC").onclick=()=>{const c={id:"c"+uid(),n:"",tel:"",ced:"",nota:"",code:newCode(),cargos:[],abonos:[],creado:today(),por:ME.n||ME.u};if(!isAdm())c.asig=[ME.u];if(isAdm()||DIRECT()){c.cre=ME.u;c.mt=Date.now();if(!isAdm())c._nv=1;DB.clientes.push(c);saveDraft()}else{c._p=true;PCLI.push(c);savePend()}cur=c;renderList();renderEditor();$("layout").classList.add("editing");window.scrollTo(0,0);setTimeout(()=>$("eN")&&$("eN").focus(),30)};
 
 // ---------- Recibo por WhatsApp
 const TPL_DEF="Hola {nombre}, en {negocio} recibimos tu abono ✅\nMira el detalle de tu cuenta aquí:\n{enlace}";
@@ -329,8 +333,10 @@ function renderEditor(){
   <div class="grid2">
     <div><label for="eN">Nombre</label><input id="eN" value="${esc(c.n)}" placeholder="Ej. Ana López" ${ro}></div>
     <div><label for="eT">Teléfono (WhatsApp)</label><input id="eT" value="${esc(c.tel)}" inputmode="tel" placeholder="8888 8888" ${ro}></div>
+    <div><label for="eM">Correo (opcional)</label><input id="eM" type="email" value="${esc(c.mail)}" placeholder="cliente@gmail.com" ${ro}></div>
     <div><label for="eC">Cédula (opcional)</label><input id="eC" value="${esc(c.ced)}" inputmode="numeric" ${ro}></div>
   </div>
+  ${A&&cobs().length?`<div><label>👤 Cobrador asignado</label><div class="chips" id="eAs">${cobs().map(u=>`<button type="button" data-u="${esc(u.u)}" aria-pressed="${(c.asig||[]).includes(u.u)}">${esc(u.n||u.u)}</button>`).join("")}</div></div>`:(c.asig||[]).length?`<p class="muted">👤 Cobrador: ${esc(c.asig.map(nomU).join(", "))}</p>`:""}
   <p class="ref" style="margin:0">🔗 Código del cliente: <b style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.1em">${esc(c.code)}</b> · <a href="${esc(enlace(c))}" target="_blank" rel="noopener">Ver su detalle</a> <span class="muted">(funciona después de guardar)</span></p>
   <div class="kpis"><div class="kpi"><span>Cargos</span><b>${money(t)}</b></div><div class="kpi"><span>Abonado</span><b>${money(p)}</b></div><div class="kpi big ${s<=0?"zero":""}"><span>${s<0?"Saldo a favor":"Saldo pendiente"}</span><b>${s<=0&&s>-1?"Al día":money(Math.abs(s))}</b></div></div>
   <div><h3>📄 Estado de cuenta <span class="muted" style="font-weight:400">(el saldo baja con cada abono)</span></h3>
@@ -338,7 +344,7 @@ function renderEditor(){
    <div class="btns" style="margin-top:8px"><button class="btn ghost small" id="eEC">⬇ Descargar estado de cuenta</button><button class="btn ok small" id="eSW">📲 Enviar detalle por WhatsApp</button><button class="btn ghost small" id="eCopy">🔗 Copiar enlace</button></div></div>
   <div><h3>Cargos (lo que debe)</h3>
     <div class="lines">${cargos.length?cargos.map(({x,i})=>`<div class="ln"><span class="d">${fL(x.f)}</span><span>${esc(x.d||"Cargo")}</span><span class="p">${money(x.m)}</span>${E2?`<button class="x" data-delc="${i}" aria-label="Borrar cargo">×</button>`:"<span></span>"}</div>`).join(""):`<div class="none">Sin cargos.</div>`}</div>
-    ${E2?`<form class="add" id="fC"><div><label for="cF">Fecha</label><input id="cF" type="date" value="${today()}" required></div><div class="wide"><label for="cD">Descripción</label><input id="cD" placeholder="Ej. Factura 123, artículo" required></div><div><label for="cM">Monto (${MON})</label><input id="cM" type="number" min="1" step="1" inputmode="numeric" required></div><button class="btn main">Agregar cargo</button></form>`:""}</div>
+    ${E2?`<form class="add" id="fC"><div><label for="cF">Fecha</label><input id="cF" type="date" value="${today()}" required></div><div class="wide"><label for="cD">Descripción</label><input id="cD" placeholder="Ej. Saldo inicial, Factura 123, artículo" required></div><div><label for="cM">Monto (${MON})</label><input id="cM" type="number" min="1" step="1" inputmode="numeric" required></div><button class="btn main">Agregar cargo</button></form>`:""}</div>
   <div><h3>Abonos</h3>
     <div class="lines">${abonos.length?abonos.map(({a,pend})=>`<div class="ln"><span class="d">${fL(a.f)}</span><span>${a.d?esc(a.d):"Abono"}${pend?'<span class="pendtag">⏳ por enviar</span>':""}<span class="priv">Recibió: ${esc(a.por||"—")}${!pend&&DB.enviados.includes(a.id)?" · ✓ recibo enviado":""}</span></span><span class="p pay">−${money(a.m)}</span><span style="display:flex;gap:4px"><button class="x" data-rec="${a.id}" title="Enviar recibo por WhatsApp" aria-label="Enviar recibo">📲</button>${A||pend||a.por===(ME.n||ME.u)?`<button class="x" data-eda="${a.id}" title="Corregir abono" aria-label="Corregir abono">✏️</button><button class="x" data-dela="${a.id}" aria-label="Borrar abono">×</button>`:""}</span></div>`).join(""):`<div class="none">Sin abonos todavía.</div>`}</div>
     <form class="add" id="fA"><div><label for="aF">Fecha</label><input id="aF" type="date" value="${today()}" required></div><div class="wide"><label for="aD">Descripción del pago</label><input id="aD" placeholder="Ej. Cuota 3, SINPE / efectivo" required></div><div><label for="aM">Monto (${MON})</label><input id="aM" type="number" min="1" step="1" inputmode="numeric" required></div><button class="btn ok">Registrar abono</button></form>
@@ -347,12 +353,14 @@ function renderEditor(){
   <div class="btns"><button class="btn danger" id="eDel">Borrar este cliente</button></div>`:""}`;
   $("eEC").onclick=()=>{const l=[["Fecha","Descripción","Recibió","Cargo","Abono","Saldo"]].concat(led.map(m=>[fL(m.f),m.d,m.por||"",m.car||"",m.ab||"",m.s]));download("estado-"+String(c.n||"cliente").replace(/\W+/g,"-")+"-"+today()+".csv",csv(l),"text/csv")};
   $("eSW").onclick=()=>saldoWa(c);
+  if($("eAs"))$("eAs").onclick=e=>{const b=e.target.closest("button");if(!b)return;const u=b.dataset.u;c.asig=c.asig||[];c.asig=c.asig.includes(u)?c.asig.filter(x=>x!==u):c.asig.concat(u);c.mt=Date.now();saveDraft();renderList();b.setAttribute("aria-pressed",c.asig.includes(u));toast(c.asig.includes(u)?"Asignado a "+nomU(u):"Quitado de "+nomU(u))};
   $("eCopy").onclick=()=>copy(enlace(c),"Enlace copiado");
   $("eBack").onclick=()=>{$("layout").classList.remove("editing");window.scrollTo(0,0)};
   if(E2){
     $("eN").oninput=e=>{c.n=e.target.value;E.querySelector(".ehead h2").textContent=c.n||"Cliente nuevo";renderList();sv()};
     $("eT").onchange=e=>{c.tel=e.target.value.trim();const k=codeForTel(c.tel,c);if(k&&k!==c.code){c.code=k;toast("Este teléfono ya tenía cuenta: se ligó al mismo código");renderEditor()}renderList();sv()};
     $("eC").oninput=e=>{c.ced=e.target.value;sv()};
+    $("eM").oninput=e=>{c.mail=e.target.value.trim();sv()};
     $("eNota").oninput=e=>{c.nota=e.target.value;sv()};
     if(false)$("eNew").onclick=e=>{const b=e.currentTarget;if(!arm(b,"¿Seguro? El código viejo deja de servir"))return;const nuevo=newCode(),viejo=c.code;DB.clientes.forEach(x=>{if(x.code===viejo&&tel8(x.tel)===tel8(c.tel))x.code=nuevo});c.code=nuevo;saveDraft();renderEditor();toast("Código nuevo. Publica y envíaselo al cliente.")};
     $("eDel").onclick=e=>{if(!arm(e.currentTarget,"¿Seguro? Toca otra vez para borrar"))return;if(c._p){PCLI=PCLI.filter(x=>x!==c);PENDS=PENDS.filter(x=>x.cid!==c.id);savePend()}else{DB.clientes=DB.clientes.filter(x=>x!==c);delMark(c.id);saveDraft()}cur=null;renderList();renderEditor();$("layout").classList.remove("editing");toast("Cliente borrado")};
@@ -442,7 +450,7 @@ function cobRender(){
     vis.sort((a,b)=>o==="n"?String(a.c.n).localeCompare(String(b.c.n),"es"):o==="d"?(b.d??-1)-(a.d??-1):o==="u"?String(b.u?b.u.f:"").localeCompare(String(a.u?a.u.f:"")):b.s-a.s);
     const abP=por?kp.reduce((a,x)=>a+clientAbonos(x.c).filter(y=>y.a.por===por).reduce((s,y)=>s+y.a.m,0),0):kp.reduce((a,x)=>a+x.p,0);
     $("cK").innerHTML=`<div><b>${money(kp.reduce((a,x)=>a+Math.max(0,x.s),0))}</b><span>por cobrar</span></div><div><b>${money(abP)}</b><span>abonado${por?" por "+esc(por):" en total"}</span></div><div><b>${kp.filter(x=>x.s>0).length}</b><span>clientes con saldo</span></div><div><b>${kp.filter(x=>x.e==="r").length}</b><span>atrasados</span></div>`+(por?"":(()=>{const pc={};kp.forEach(x=>clientAbonos(x.c).forEach(({a})=>pc[a.por||"—"]=(pc[a.por||"—"]||0)+a.m));return Object.entries(pc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><b>${money(v)}</b><span>👤 recogió ${esc(k)}</span></div>`).join("")})());
-    $("cT").innerHTML=`<tr><th>Cliente</th><th class="n">Cargos</th><th class="n">Abonado</th><th class="n">Saldo</th><th>Último abono</th><th class="n">Días</th><th>Estado</th></tr>`+(vis.length?vis.map((x,i)=>`<tr><td><a data-i="${i}">${esc(x.c.n||"Sin nombre")}</a><br><span class="muted">${esc(fTel(x.c.tel))} · ${x.n} abono${x.n===1?"":"s"}</span></td><td class="n">${money(x.t)}</td><td class="n g">${money(x.p)}</td><td class="n"><b>${money(Math.max(0,x.s))}</b></td><td>${x.u?`${fL(x.u.f)} · <b class="g">${money(x.u.m)}</b><br><span class="muted">${esc(x.u.d||"")}${x.u.por?" · "+esc(x.u.por):""}</span>`:'<span class="muted">—</span>'}</td><td class="n">${x.d??"—"}</td><td><span class="est ${x.e}">${EL[x.e]}</span></td></tr>`).join("")+`<tr><td><b>Total (${vis.length})</b></td><td class="n"><b>${money(vis.reduce((a,x)=>a+x.t,0))}</b></td><td class="n g"><b>${money(vis.reduce((a,x)=>a+x.p,0))}</b></td><td class="n"><b>${money(vis.reduce((a,x)=>a+Math.max(0,x.s),0))}</b></td><td colspan="3"></td></tr>`:'<tr><td class="muted" style="padding:14px">No hay clientes con ese filtro.</td></tr>');
+    $("cT").innerHTML=`<tr><th>Cliente</th><th class="n">Cargos</th><th class="n">Abonado</th><th class="n">Saldo</th><th>Último abono</th><th class="n">Días</th><th>Estado</th></tr>`+(vis.length?vis.map((x,i)=>`<tr><td><a data-i="${i}">${esc(x.c.n||"Sin nombre")}</a><br><span class="muted">${esc(fTel(x.c.tel))} · ${x.n} abono${x.n===1?"":"s"}${(x.c.asig||[]).length?" · 👤 "+esc(x.c.asig.map(nomU).join(", ")):""}</span></td><td class="n">${money(x.t)}</td><td class="n g">${money(x.p)}</td><td class="n"><b>${money(Math.max(0,x.s))}</b></td><td>${x.u?`${fL(x.u.f)} · <b class="g">${money(x.u.m)}</b><br><span class="muted">${esc(x.u.d||"")}${x.u.por?" · "+esc(x.u.por):""}</span>`:'<span class="muted">—</span>'}</td><td class="n">${x.d??"—"}</td><td><span class="est ${x.e}">${EL[x.e]}</span></td></tr>`).join("")+`<tr><td><b>Total (${vis.length})</b></td><td class="n"><b>${money(vis.reduce((a,x)=>a+x.t,0))}</b></td><td class="n g"><b>${money(vis.reduce((a,x)=>a+x.p,0))}</b></td><td class="n"><b>${money(vis.reduce((a,x)=>a+Math.max(0,x.s),0))}</b></td><td colspan="3"></td></tr>`:'<tr><td class="muted" style="padding:14px">No hay clientes con ese filtro.</td></tr>');
   };
   $("cT").onclick=e=>{const a=e.target.closest("[data-i]");if(!a)return;cur=vis[+a.dataset.i].c;location.hash="clientes";$("layout").classList.add("editing");window.scrollTo(0,0)};
   $("cEst").onclick=e=>{const b=e.target.closest("button");if(!b)return;est=b.dataset.e;$("cEst").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));draw()};
@@ -522,7 +530,7 @@ $("bRec").onclick=()=>{
 
 // ---------- Admin: cobradores y ajustes
 $("bUsr").onclick=()=>{
-  const draw=()=>{$("uL").innerHTML=USERS.map((u,i)=>`<div class="urow"><b>${esc(u.n||u.u)}</b><span class="role ${u.rol}">${u.rol==="admin"?"Administradora":"Cobrador"}</span><button class="btn ghost small" data-pw="${i}">🔑 Cambiar clave</button>${u.u!==ME.u?`<button class="btn danger small" data-rm="${i}">Quitar</button>`:""}</div>`).join("")};
+  const draw=()=>{$("uL").innerHTML=USERS.map((u,i)=>`<div class="urow"><b>${esc(u.n||u.u)}</b><span class="role ${u.rol}">${u.rol==="admin"?"Administradora":"Cobrador"}</span>${u.rol!=="admin"?`<button class="btn ok small" data-as="${i}">📋 Clientes (${allC().filter(c=>(c.asig||[]).includes(u.u)).length})</button>`:""}<button class="btn ghost small" data-pw="${i}">🔑 Cambiar clave</button>${u.u!==ME.u?`<button class="btn danger small" data-rm="${i}">Quitar</button>`:""}</div>`).join("")};
   modal("👥 Cobradores y ajustes",`
     <p class="muted">Cada colaborador entra solo con <b>su propia contraseña</b> (no puede repetirse) y el programa sabe quién es. Ve todos los clientes y sus saldos, registra abonos con fecha, monto y descripción (queda anotado quién lo recibió) y agrega clientes nuevos. Solo puede corregir o borrar <b>sus propios abonos</b>; no puede cambiar ni borrar nada del cliente.</p>
     <div class="ulist" id="uL"></div>
@@ -537,6 +545,7 @@ $("bUsr").onclick=()=>{
     <p class="muted">Los cambios de claves se guardan solos y funcionan en los otros teléfonos en 1 o 2 minutos. Si quitas a alguien, cámbiales también la clave a los demás por seguridad.</p>`);
   draw();
   $("uL").onclick=async e=>{const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.as){const u=USERS[+b.dataset.as];asignar(u);return}
     if(b.dataset.rm){if(!arm(b,"¿Seguro?"))return;const q=USERS.splice(+b.dataset.rm,1)[0];delMark("u:"+q.u+":"+q.sal);await saveDraft();draw();toast("Usuario quitado. Publica los cambios.");return}
     if(b.dataset.ren){const u=USERS[+b.dataset.ren];const nu=prompt(`Nuevo usuario para ${u.n||u.u} (se acepta en mayúscula o minúscula):`,u.u.toUpperCase());if(nu==null)return;const v=normU(nu);
       if(!/^[a-z0-9._@+-]{2,60}$/.test(v))return toast("El usuario solo puede tener letras sin tilde, números, punto, guion o un correo");if(USERS.some(x=>x!==u&&x.u===v))return toast("Ese usuario ya existe");
@@ -555,6 +564,23 @@ $("bUsr").onclick=()=>{
     const tk=$("aTok").value.trim();if(tk){if(!/^(github_pat_|ghp_)/.test(tk))return toast("Esa llave no parece de GitHub: empieza con github_pat_");DB.gtok=tk;DB.smt=Date.now();saveDraft();cerrar();botones();setStatus();toast("Llave puesta. Guardando…");guardar();return}
     saveDraft();$("bNeg").firstChild.textContent=DB.neg||"Cuentas";toast("Ajustes guardados")};
 };
+
+// ---------- Asignar clientes a un cobrador
+function asignar(u){
+  modal("📋 Clientes de "+(u.n||u.u),`<p class="muted">Marca los clientes que le toca cobrar a <b>${esc(u.n||u.u)}</b>. Él solo verá esos clientes (y los que él agregue).</p>
+   <input id="asQ" type="search" placeholder="Buscar cliente…"><div class="kk"><div><b id="asN">0</b><span>asignados</span></div></div>
+   <div class="btns"><button type="button" class="btn ghost small" id="asT">Marcar todos los que se ven</button><button type="button" class="btn ghost small" id="asX">Desmarcar todos</button></div>
+   <div class="scroll" id="asL" style="max-height:50vh;padding:4px"></div>`,'<button class="btn main" id="asOk">✓ Listo</button>');
+  const draw=()=>{const q=$("asQ").value.trim().toLowerCase();const L=allC().filter(c=>!q||String(c.n).toLowerCase().includes(q)||tel8(c.tel).includes(q.replace(/\D/g,"")||"~")).sort((a,b)=>String(a.n).localeCompare(String(b.n),"es"));
+    $("asL").innerHTML=L.map(c=>`<label class="chk" style="padding:8px 6px;border-bottom:1px solid var(--line);margin:0"><input type="checkbox" data-id="${c.id}" ${(c.asig||[]).includes(u.u)?"checked":""}><span style="flex:1"><b style="font-weight:600">${esc(c.n)}</b> <span class="muted">${esc(fTel(c.tel))}${(c.asig||[]).filter(x=>x!==u.u).length?" · también: "+esc(c.asig.filter(x=>x!==u.u).map(nomU).join(", ")):""}</span></span><span>${money(Math.max(0,totals(c).s))}</span></label>`).join("")||'<p class="muted" style="padding:10px">No hay clientes.</p>';
+    $("asN").textContent=allC().filter(c=>(c.asig||[]).includes(u.u)).length};
+  const set=(c,on)=>{c.asig=c.asig||[];const t=c.asig.includes(u.u);if(on&&!t)c.asig.push(u.u);if(!on&&t)c.asig=c.asig.filter(x=>x!==u.u);c.mt=Date.now()};
+  $("asL").onchange=e=>{const id=e.target.dataset.id;if(!id)return;set(allC().find(c=>c.id===id),e.target.checked);draw()};
+  $("asT").onclick=()=>{$("asL").querySelectorAll("input").forEach(i=>set(allC().find(c=>c.id===i.dataset.id),true));draw()};
+  $("asX").onclick=()=>{allC().forEach(c=>set(c,false));draw()};
+  $("asQ").oninput=draw;$("asOk").onclick=()=>{saveDraft();cerrar();toast("Clientes asignados a "+(u.n||u.u))};
+  draw();
+}
 
 // ---------- Armar datos.js
 async function armar(prog){
@@ -680,18 +706,18 @@ $("xFile").onchange=async e=>{
     const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""});
     let h=-1,col={};
     for(let r=0;r<Math.min(rows.length,15)&&h<0;r++){const c={};rows[r].forEach((v,i)=>{const s=String(v).toLowerCase();
-      if(c.n==null&&/nombre|cliente/.test(s))c.n=i;else if(c.t==null&&/tel|cel|whats|n[uú]mero/.test(s))c.t=i;else if(c.s==null&&/saldo|debe|deuda|monto|total|pendiente/.test(s))c.s=i;else if(c.c==null&&/c[eé]dula/.test(s))c.c=i;else if(c.d==null&&/detalle|descrip|concepto|nota|art[ií]culo/.test(s))c.d=i});
+      if(c.n==null&&/nombre|cliente/.test(s))c.n=i;else if(c.t==null&&/tel|cel|whats|n[uú]mero/.test(s))c.t=i;else if(c.s==null&&/saldo|debe|deuda|monto|total|pendiente/.test(s))c.s=i;else if(c.c==null&&/c[eé]dula/.test(s))c.c=i;else if(c.m==null&&/correo|mail/.test(s))c.m=i;else if(c.d==null&&/detalle|descrip|concepto|nota|art[ií]culo/.test(s))c.d=i});
       if(c.n!=null&&c.s!=null){h=r;col=c}}
     if(h<0)throw new Error("No encontré las columnas. La primera fila debe decir: Nombre, Teléfono y Saldo.");
     const nuevos=[],repe=[];
     rows.slice(h+1).forEach(r=>{const n=String(r[col.n]||"").trim();const s=Math.round(+String(r[col.s]).replace(/[^\d.-]/g,"")||0);if(!n)return;
       const t=col.t!=null?String(r[col.t]||"").trim():"";const ex=DB.clientes.find(c=>normU(c.n)===normU(n)&&tel8(c.tel)===tel8(t));
-      (ex?repe:nuevos).push({n,t,s,c:col.c!=null?String(r[col.c]||"").trim():"",d:col.d!=null?String(r[col.d]||"").trim():""})});
+      (ex?repe:nuevos).push({n,t,s,m:col.m!=null?String(r[col.m]||"").trim():"",c:col.c!=null?String(r[col.c]||"").trim():"",d:col.d!=null?String(r[col.d]||"").trim():""})});
     $("mB").innerHTML=`<div class="kk"><div><b>${nuevos.length}</b><span>clientes nuevos</span></div><div><b>${money(nuevos.reduce((a,x)=>a+x.s,0))}</b><span>saldo total</span></div><div><b>${repe.length}</b><span>ya existen (no se repiten)</span></div></div>
       ${nuevos.length?`<div class="scroll"><table class="tbl"><tr><th>Nombre</th><th>Teléfono</th><th class="n">Saldo</th></tr>${nuevos.map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(fTel(x.t))||'<span class="err">sin teléfono</span>'}</td><td class="n">${money(x.s)}</td></tr>`).join("")}</table></div>`:""}
       <p class="muted">Cada cliente queda con un cargo “Saldo inicial” por ese monto y recibe su código.</p>`;
     $("xGo").hidden=!nuevos.length;$("xGo").textContent=`Importar ${nuevos.length} cliente${nuevos.length===1?"":"s"}`;
-    $("xGo").onclick=()=>{nuevos.forEach(x=>{const c={id:"c"+uid(),n:x.n,tel:x.t,ced:x.c,nota:"",code:codeForTel(x.t)||newCode(),cargos:x.s>0?[{id:uid(),f:today(),d:x.d||"Saldo inicial",m:x.s}]:[],abonos:[],creado:today()};DB.clientes.push(c)});
+    $("xGo").onclick=()=>{nuevos.forEach(x=>{const c={id:"c"+uid(),n:x.n,tel:x.t,ced:x.c,mail:x.m||"",nota:"",code:codeForTel(x.t)||newCode(),cargos:x.s>0?[{id:uid(),f:today(),d:x.d||"Saldo inicial",m:x.s}]:[],abonos:[],creado:today()};DB.clientes.push(c)});
       saveDraft();toast(`${nuevos.length} clientes importados. Ahora toca ⬆ Publicar cambios.`);cerrar()};
   }catch(err){$("mB").innerHTML=`<p class="err">${esc(err.message||"No se pudo leer el archivo.")}</p>`}
 };
