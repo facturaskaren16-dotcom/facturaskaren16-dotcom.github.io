@@ -216,7 +216,12 @@ pre.msg{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);b
 const $=id=>document.getElementById(id);
 const ENC=new TextEncoder(),DEC=new TextDecoder();
 const DRAFT="kc-borrador",SES="kc-sesion",PEND="kc-pend-",TPLK="kc-recibo4";
-const PUB=window.DATOS||null;
+let PUB=window.DATOS||null;
+// Trae el datos.js más reciente directo de GitHub (sin esperar a que se publique la página)
+async function fresco(){try{if(!/github\.io$/i.test(location.hostname))return;const g=location.hostname.split(".")[0];
+  const r=await fetch(`https://api.github.com/repos/${g}/${g}.github.io/contents/datos.js?ref=main&t=${Date.now()}`,{headers:{Accept:"application/vnd.github.raw"},cache:"no-store"});
+  if(!r.ok)return;const t=await r.text();const o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
+  if(!PUB||(Date.parse(o.act)||0)>(Date.parse(PUB.act)||0)){PUB=o;window.DATOS=o}}catch(e){}}
 const MON="₡";
 const money=n=>MON+Math.round(+n||0).toLocaleString("es-CR");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -296,7 +301,7 @@ async function entrar(user,pass){
   const src=source();if(!src)throw new Error("Todavía no hay datos.");
   const us=src.users||[];let u=null,raw=null;
   for(const x of us){try{raw=unb64(await aesDec(await passKey(pass,x.sal),x.w));u=x;break}catch(e){}}
-  if(!u)throw new Error("Contraseña incorrecta.");
+  if(!u){const antes=PUB&&PUB.act;await fresco();if(PUB&&PUB.act!==antes)return entrar(user,pass);throw new Error("Contraseña incorrecta.")}
   await abrir(raw,u.u,src);
 }
 async function abrir(raw,uname,src){
@@ -349,6 +354,7 @@ $("gInst").onclick=$("bInst").onclick=instalar;instVis();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 $("bOut").onclick=()=>{sdel(sessionStorage,SES);location.reload()};
 (async()=>{
+  await Promise.race([fresco(),new Promise(r=>setTimeout(r,4000))]);
   const src=source();
   if(!src){$("sForm").hidden=false;return}
   $("gForm").hidden=false;$("gReset").hidden=!!PUB;
