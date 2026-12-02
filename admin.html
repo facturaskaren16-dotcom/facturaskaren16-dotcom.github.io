@@ -216,12 +216,13 @@ const DIRECT=()=>!!(DB&&DB.gtok);
 const delMark=id=>{DB.del=DB.del||[];if(!DB.del.includes(id))DB.del.push(id)};
 function readDraft(){try{return JSON.parse(sget(localStorage,DRAFT)||"null")}catch(e){return null}}
 function source(){const d=readDraft();const pt=PUB?Date.parse(PUB.act)||0:0;if(d&&d.t>pt)return{users:d.users,neg:d.neg,db:d.d,draft:true};if(PUB)return{users:PUB.users,neg:PUB.neg,db:PUB.db,draft:false};return null}
+let autoT=null;
 async function saveDraft(){
-  dirty=true;setStatus();
+  dirty=true;setStatus();if(DIRECT()){clearTimeout(autoT);autoT=setTimeout(()=>guardar(true),3000)}
   try{sset(localStorage,DRAFT,JSON.stringify({t:Date.now(),users:USERS,neg:DB.neg,d:await aesEnc(DK,DB,true)}))||setStatus("⚠ No se pudo guardar en este equipo")}catch(e){}
 }
 async function savePend(){try{sset(localStorage,PEND+ME.u,await aesEnc(DK,{ab:PENDS,cli:PCLI.map(c=>{const{_p,...x}=c;return x})}))}catch(e){}updEnv()}
-function setStatus(m){const s=$("status");if(!isAdm()&&!DIRECT()){s.textContent="";return}s.textContent=m||(dirty?(DIRECT()?"● Sin guardar":"● Cambios sin publicar"):(DIRECT()?"✓ Guardado":"✓ Todo publicado"));s.classList.toggle("dirty",!!dirty||!!m)}
+function setStatus(m){const s=$("status");if(!isAdm()&&!DIRECT()){s.textContent="";return}s.textContent=m||(dirty?(DIRECT()?"● Guardando en un momento…":"● Sin guardar: toca 💾 Guardar"):(DIRECT()?"✓ Guardado":"✓ Guardado"));s.classList.toggle("dirty",!!dirty||!!m)}
 function updEnv(){const n=PENDS.length+PCLI.length;$("bEnvN").hidden=!n;$("bEnvN").textContent=n}
 const site=()=>/github\.io$/i.test(location.hostname)?location.origin:("https://"+(DB.gh||"TU-USUARIO")+".github.io");
 const ghUser=()=>/github\.io$/i.test(location.hostname)?location.hostname.split(".")[0]:(DB.gh||"");
@@ -249,7 +250,6 @@ async function abrir(raw,uname,src){
     PCLI.forEach(c=>{delete c._p;DB.clientes.push(c)});PCLI=[];
     PENDS.forEach(p=>{const c=DB.clientes.find(x=>x.id===p.cid);if(c){const{cid,...a}=p;c.abonos.push(a)}});PENDS=[];savePend();saveDraft();}
   document.body.classList.remove("locked");
-  document.querySelectorAll(".adm").forEach(e=>e.hidden=!isAdm());document.querySelectorAll(".cob").forEach(e=>e.hidden=isAdm()||DIRECT());
   botones();if(DIRECT()){if(!isAdm()&&(PENDS.length||PCLI.length)){PCLI.forEach(c=>{delete c._p;c.cre=ME.u;DB.clientes.push(c)});PENDS.forEach(p=>{const c=DB.clientes.find(x=>x.id===p.cid);if(c){const{cid,...a}=p;c.abonos.push(a)}});PENDS=[];PCLI=[];savePend();saveDraft()}}
   $("bNeg").firstChild.textContent=DB.neg||"Cuentas";$("bUser").textContent=`${ME.n||ME.u} · ${isAdm()?"Administradora":"Cobrador"}`;
   document.title=(DB.neg||"Cuentas")+" · Administrar";
@@ -488,7 +488,7 @@ $("bUsr").onclick=()=>{
       <div class="grid2"><div><label for="aNeg">Nombre del negocio</label><input id="aNeg" value="${esc(DB.neg)}"></div><div><label for="aWa">WhatsApp del negocio</label><input id="aWa" inputmode="tel" value="${esc(fTel(DB.wa))}"></div>${/github\.io$/i.test(location.hostname)?"":`<div><label for="aGh">Tu usuario de GitHub</label><input id="aGh" value="${esc(DB.gh||"")}" autocapitalize="none"></div>`}</div>
       <div><label for="aTok">🔑 Llave de GitHub para el botón 💾 Guardar</label><input id="aTok" type="password" autocomplete="off" spellcheck="false" placeholder="${DB.gtok?"Ya está puesta (escribe otra para cambiarla)":"Pega aquí la llave que empieza con github_pat_"}"></div>
       <div class="btns"><button class="btn main">Guardar ajustes</button>${DB.gtok?'<button type="button" class="btn danger small" id="aTokX">Quitar llave</button>':""}</div></form>
-    <p class="muted">Después de agregar o cambiar claves toca <b>⬆ Publicar cambios</b> para que funcionen en los otros teléfonos. Si quitas a alguien, cámbiales también la clave a los demás por seguridad.</p>`);
+    <p class="muted">Los cambios de claves se guardan solos y funcionan en los otros teléfonos en 1 o 2 minutos. Si quitas a alguien, cámbiales también la clave a los demás por seguridad.</p>`);
   draw();
   $("uL").onclick=async e=>{const b=e.target.closest("button");if(!b)return;
     if(b.dataset.rm){if(!arm(b,"¿Seguro?"))return;const q=USERS.splice(+b.dataset.rm,1)[0];delMark("u:"+q.u+":"+q.sal);await saveDraft();draw();toast("Usuario quitado. Publica los cambios.");return}
@@ -542,7 +542,7 @@ function mezclar(L,R){
   return Object.assign({},R,L,{neg:S.neg,wa:S.wa,gh:S.gh,gtok:S.gtok,smt:S.smt,cliSal:R.cliSal||L.cliSal,clientes:cl,del:[...del],enviados:[...new Set([...(L.enviados||[]),...(R.enviados||[])])]});
 }
 function mezclarU(L,R,del){const m=new Map();(R||[]).forEach(u=>m.set(u.u,u));(L||[]).forEach(u=>{const r=m.get(u.u);if(!r||(u.mt||0)>=(r.mt||0))m.set(u.u,u)});return[...m.values()].filter(u=>!del.includes("u:"+u.u+":"+u.sal))}
-function botones(){document.querySelectorAll(".adm").forEach(e=>e.hidden=!isAdm());document.querySelectorAll(".cob").forEach(e=>e.hidden=isAdm()||DIRECT());$("bSave").hidden=!DIRECT();if(DIRECT())$("bPub").hidden=true}
+function botones(){document.querySelectorAll(".adm").forEach(e=>e.hidden=!isAdm());document.querySelectorAll(".cob").forEach(e=>e.hidden=isAdm()||DIRECT());$("bSave").hidden=!(DIRECT()||isAdm());$("bPub").hidden=true}
 let guardando=false;
 async function sincronizar(silencio){
   if(!DIRECT())return;
@@ -550,10 +550,11 @@ async function sincronizar(silencio){
     if(cur)cur=allC().find(c=>c.id===cur.id)||null;sset(localStorage,DRAFT,JSON.stringify({t:Date.now(),users:USERS,neg:DB.neg,d:await aesEnc(DK,DB,true)}));route();setStatus()}
   catch(e){if(!silencio)toast(e.message||"No se pudo actualizar")}
 }
-async function guardar(){
-  if(guardando)return;if(!DIRECT())return;
-  const bad=allC().find(c=>!String(c.n).trim());if(bad){cur=bad;renderList();renderEditor();$("layout").classList.add("editing");return toast("Ponle nombre a este cliente antes de guardar")}
-  guardando=true;$("bSave").disabled=true;$("bSave").textContent="Guardando…";
+async function guardar(auto){
+  if(!DIRECT()){if(isAdm()&&!auto)conectar();return}
+  if(guardando){clearTimeout(autoT);autoT=setTimeout(()=>guardar(true),3000);return}
+  const bad=allC().find(c=>!String(c.n).trim());if(bad){if(auto){clearTimeout(autoT);autoT=setTimeout(()=>guardar(true),5000);return}cur=bad;renderList();renderEditor();$("layout").classList.add("editing");return toast("Ponle nombre a este cliente antes de guardar")}
+  guardando=true;$("bSave").disabled=true;$("bSave").textContent="Guardando…";setStatus("Guardando…");
   try{
     for(let intento=0;intento<3;intento++){
       const{sha,o}=await leerRemoto();
@@ -567,13 +568,26 @@ async function guardar(){
       if(w.status===401||w.status===403||w.status===404)throw new Error("La llave de GitHub no tiene permiso para guardar. Revisa que tenga Contents: Read and write.");
       if(!w.ok)throw new Error("GitHub no aceptó el cambio ("+w.status+").");
       sset(localStorage,DRAFT,JSON.stringify({t:Date.parse(r.act),users:USERS,neg:DB.neg,d:r.db}));
-      dirty=false;if(cur)cur=allC().find(c=>c.id===cur.id)||null;route();setStatus();toast("✓ Guardado. En 1 o 2 minutos todos lo ven.");return;
+      dirty=false;if(cur)cur=allC().find(c=>c.id===cur.id)||null;route();setStatus();if(!auto)toast("✓ Guardado");return;
     }
     throw new Error("Otra persona estaba guardando. Toca 💾 Guardar otra vez.");
   }catch(e){setStatus("⚠ No se guardó");toast(e.message||"No se pudo guardar")}
   finally{guardando=false;$("bSave").disabled=false;$("bSave").textContent="💾 Guardar"}
 }
-$("bSave").onclick=guardar;
+$("bSave").onclick=()=>guardar(false);
+setInterval(()=>{if(DB&&DIRECT()&&!dirty&&!guardando&&$("modal").hidden&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||""))sincronizar(true)},60000);
+function conectar(){
+  modal("💾 Conectar el botón Guardar (una sola vez)",`<p class="muted">Para que 💾 Guardar funcione solo, el programa necesita una <b>llave de GitHub</b>. Se hace una vez y ya.</p>
+   <ol><li>Abre la cuenta de GitHub <b>facturaskaren16-dotcom</b> y toca <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener"><b>Crear llave</b></a>.</li>
+   <li><b>Token name:</b> programa · <b>Expiration:</b> la más lejana (o <b>No expiration</b>).</li>
+   <li><b>Repository access:</b> <b>Only select repositories</b> → <b>${esc(ghUser()||"tu-usuario")}.github.io</b>.</li>
+   <li><b>Permissions → Add permissions → Contents</b> → <b>Read and write</b>.</li>
+   <li>Toca <b>Generate token</b>, copia la llave (empieza con <code>github_pat_</code>) y pégala aquí:</li></ol>
+   <input id="kTok" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><p class="err" id="kTE" hidden></p>
+   ${ghUser()?"":'<div><label for="kGh">Tu usuario de GitHub</label><input id="kGh" autocapitalize="none"></div>'}`,'<button class="btn ok" id="kCon">Conectar y guardar</button>');
+  $("kCon").onclick=()=>{const tk=$("kTok").value.trim();if(!/^(github_pat_|ghp_)/.test(tk)){$("kTE").textContent="Pega la llave completa: empieza con github_pat_";$("kTE").hidden=false;return}
+    if($("kGh"))DB.gh=$("kGh").value.trim();DB.gtok=tk;DB.smt=Date.now();cerrar();botones();saveDraft();guardar(false)};
+}
 window.addEventListener("beforeunload",e=>{if(DIRECT()&&dirty){e.preventDefault();e.returnValue=""}});
 
 $("bPub").onclick=async()=>{
