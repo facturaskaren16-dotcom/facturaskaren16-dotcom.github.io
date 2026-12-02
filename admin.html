@@ -98,6 +98,7 @@ h3{font-size:1.05rem;margin-bottom:8px}
 .role{font-size:.75rem;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--chip);color:var(--muted)}.role.admin{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
 pre.msg{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0;font:500 .9rem var(--body);max-height:30vh;overflow:auto}
 .back{display:none}
+.caja{display:flex;flex-direction:column;gap:10px;border:1.5px solid color-mix(in srgb,#1FAF5A 40%,var(--line))}.caja tr.tot td{border-top:2px solid var(--ink)}
 .cbh{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,#0E6BDB,#7C3AED);color:#fff;border-radius:22px;padding:20px 22px}
 .cbh h2{font-size:1.7rem;color:#fff}.cbs{margin:0;opacity:.85;font-weight:600}
 .cbk{background:rgba(255,255,255,.16);border-radius:16px;padding:10px 16px;text-align:right}.cbk span{display:block;font-size:.8rem;opacity:.9}.cbk b{display:block;font:800 1.7rem var(--display);font-variant-numeric:tabular-nums}
@@ -192,7 +193,7 @@ pre.msg{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);b
     <aside class="panel side">
       <button class="btn main" id="newC">+ Nuevo cliente</button>
       <input id="q" type="search" placeholder="Buscar nombre o teléfono…" aria-label="Buscar cliente">
-      <div class="tools"><select id="fil" aria-label="Mostrar"><option value="">Todos</option><option value="debe">Con saldo pendiente</option><option value="ok">Al día</option></select>
+      <div class="tools"><select id="fil" aria-label="Mostrar"><option value="">Todos</option><option value="debe">Con saldo pendiente</option><option value="ok">Al día</option><option value="mios" id="filMios">⭐ Mis asignados</option></select>
         <label class="btn xl small adm" style="margin:0;text-transform:none;letter-spacing:0;font-size:.85rem;color:#fff">📊 Importar Excel<input type="file" id="xFile" accept=".xlsx,.xls,.csv" hidden></label></div>
       <div class="rows" id="rows"></div>
       <div class="sum"><span id="sumN"></span><span>Por cobrar: <b id="sumT"></b></span></div>
@@ -274,9 +275,11 @@ async function makeUser(u,n,rol,pass){const sal=b64(rnd(16));return{mt:Date.now(
 let DKraw=null,DK=null,USERS=[],DB=null,ME=null,cur=null,dirty=false,PENDS=[],PCLI=[];
 const allC=()=>DB.clientes.concat(PCLI);
 const cobs=()=>USERS.filter(u=>u.rol!=="admin");
+const esDe=(c,nombre)=>{const u=USERS.find(x=>(x.n||x.u)===nombre);return!!u&&(c.asig||[]).includes(u.u)};
 const nomU=u=>{const x=USERS.find(y=>y.u===u);return x?(x.n||x.u):u};
 const tieneAsig=()=>allC().some(c=>(c.asig||[]).includes(ME.u));
-const misC=()=>ME.rol==="admin"||!tieneAsig()?allC():allC().filter(c=>(c.asig||[]).includes(ME.u)||c.cre===ME.u);
+const esMio=c=>!isAdm()&&((c.asig||[]).includes(ME.u)||c.cre===ME.u);
+const misC=()=>allC();
 const isAdm=()=>ME&&ME.rol==="admin";
 const DIRECT=()=>!!(DB&&DB.gtok);
 const delMark=id=>{DB.del=DB.del||[];if(!DB.del.includes(id))DB.del.push(id)};
@@ -364,9 +367,10 @@ $("bOut").onclick=()=>{sdel(sessionStorage,SES);location.reload()};
 // ---------- Lista
 function renderList(){
   const q=$("q").value.trim().toLowerCase(),qd=q.replace(/\D/g,""),fil=$("fil").value;
-  const list=misC().filter(c=>{const s=totals(c).s;return(!q||[c.n,c.ced,c.code].join(" ").toLowerCase().includes(q)||(qd.length>=3&&tel8(c.tel).includes(qd)))&&(!fil||(fil==="debe")===(s>0))}).sort((a,b)=>String(a.n).localeCompare(String(b.n),"es"));
-  $("rows").innerHTML=list.length?list.map(c=>{const{s}=totals(c);const pe=clientAbonos(c).some(x=>x.pend);return`<button class="row" data-id="${c.id}" aria-current="${cur&&cur.id===c.id}"><div style="min-width:0"><div class="n">${esc(c.n||"Sin nombre")}</div><div class="s">${esc(fTel(c.tel)||"Sin teléfono")}${isAdm()&&(c.asig||[]).length?" · 👤 "+esc(c.asig.map(nomU).join(", ")):""}${c._p?' <span class="pendtag">cliente nuevo</span>':""}${pe?' <span class="pendtag">por enviar</span>':""}</div></div><div class="v ${s<=0?"zero":""}">${s<=0?"Al día":money(s)}</div></button>`}).join(""):`<p class="muted" style="padding:10px">${q?"Ningún cliente coincide.":"Todavía no hay clientes."}</p>`;
-  const L=misC();$("sumN").textContent=L.length+(L.length===1?" cliente":" clientes")+(!isAdm()&&tieneAsig()?(L.length===1?" asignado":" asignados"):"");
+  const soloM=fil==="mios";
+  const list=misC().filter(c=>!soloM||esMio(c)).filter(c=>{const s=totals(c).s;return(!q||[c.n,c.ced,c.code].join(" ").toLowerCase().includes(q)||(qd.length>=3&&tel8(c.tel).includes(qd)))&&(!fil||soloM||(fil==="debe")===(s>0))}).sort((a,b)=>(esMio(b)-esMio(a))||String(a.n).localeCompare(String(b.n),"es"));
+  $("rows").innerHTML=list.length?list.map(c=>{const{s}=totals(c);const pe=clientAbonos(c).some(x=>x.pend);return`<button class="row" data-id="${c.id}" aria-current="${cur&&cur.id===c.id}"><div style="min-width:0"><div class="n">${esMio(c)?"⭐ ":""}${esc(c.n||"Sin nombre")}</div><div class="s">${esc(fTel(c.tel)||"Sin teléfono")}${isAdm()&&(c.asig||[]).length?" · 👤 "+esc(c.asig.map(nomU).join(", ")):""}${c._p?' <span class="pendtag">cliente nuevo</span>':""}${pe?' <span class="pendtag">por enviar</span>':""}</div></div><div class="v ${s<=0?"zero":""}">${s<=0?"Al día":money(s)}</div></button>`}).join(""):`<p class="muted" style="padding:10px">${q?"Ningún cliente coincide.":"Todavía no hay clientes."}</p>`;
+  const L=misC();$("sumN").textContent=L.length+(L.length===1?" cliente":" clientes")+(!isAdm()?(k=>` · ⭐ ${k} tuyo${k===1?"":"s"}`)(L.filter(esMio).length):"");
   $("sumT").textContent=money(L.reduce((a,c)=>a+Math.max(0,totals(c).s),0));
 }
 $("rows").onclick=e=>{const b=e.target.closest(".row");if(!b)return;cur=allC().find(c=>c.id===b.dataset.id);renderList();renderEditor();$("layout").classList.add("editing");window.scrollTo(0,0)};
@@ -417,7 +421,7 @@ function renderEditor(){
     ${E2?`<form class="add" id="fC"><div><label for="cF">Fecha</label><input id="cF" type="date" value="${today()}" required></div><div class="wide"><label for="cD">Descripción</label><input id="cD" placeholder="Ej. Saldo inicial, Factura 123, artículo" required></div><div><label for="cM">Monto (${MON})</label><input id="cM" type="number" min="1" step="1" inputmode="numeric" required></div><button class="btn main">Agregar cargo</button></form>`:""}</div>
   <div><h3>Abonos</h3>
     <div class="lines">${abonos.length?abonos.map(({a,pend})=>`<div class="ln"><span class="d">${fL(a.f)}</span><span>${a.d?esc(a.d):"Abono"}${pend?'<span class="pendtag">⏳ por enviar</span>':""}<span class="priv">Recibió: ${esc(a.por||"—")}${!pend&&DB.enviados.includes(a.id)?" · ✓ recibo enviado":""}</span></span><span class="p pay">−${money(a.m)}</span><span style="display:flex;gap:4px"><button class="x" data-rec="${a.id}" title="Enviar recibo por WhatsApp" aria-label="Enviar recibo">📲</button>${A||pend||a.por===(ME.n||ME.u)?`<button class="x" data-eda="${a.id}" title="Corregir abono" aria-label="Corregir abono">✏️</button><button class="x" data-dela="${a.id}" aria-label="Borrar abono">×</button>`:""}</span></div>`).join(""):`<div class="none">Sin abonos todavía.</div>`}</div>
-    <form class="add" id="fA"><div><label for="aF">Fecha (hoy)</label><input id="aF" value="${fL(today())}" readonly tabindex="-1" style="background:var(--chip);cursor:not-allowed"></div><div class="wide"><label for="aD">Descripción del pago</label><input id="aD" placeholder="Ej. Cuota 3, SINPE / efectivo" required></div><div><label for="aM">Monto (${MON})</label><input id="aM" type="number" min="1" step="1" inputmode="numeric" required></div><button class="btn ok">Registrar abono</button></form>
+    <form class="add" id="fA"><div><label for="aF">Fecha (hoy)</label><input id="aF" value="${fL(today())}" readonly tabindex="-1" style="background:var(--chip);cursor:not-allowed"></div><div class="wide"><label for="aD">Descripción del pago</label><input id="aD" placeholder="Ej. Cuota 3, SINPE / efectivo" required><div class="chips" id="aMet" style="margin-top:6px">${METS.map(([m,i])=>`<button type="button" data-m="${m}">${i} ${m}</button>`).join("")}</div></div><div><label for="aM">Monto (${MON})</label><input id="aM" type="number" min="1" step="1" inputmode="numeric" required></div><button class="btn ok">Registrar abono</button></form>
     <p class="muted" style="margin-top:6px">Queda anotado que lo recibió <b>${esc(ME.n||ME.u)}</b>.${A?"":" Al terminar toca <b>📤 Enviar mis abonos</b> para mandárselos a la administradora."}</p></div>
   ${E2?`<div><label for="eNota">Mensaje que verá el cliente (opcional)</label><textarea id="eNota" placeholder="Ej. Pagos cada quincena.">${esc(c.nota)}</textarea></div>
   <div class="btns"><button class="btn danger" id="eDel">Borrar este cliente</button></div>`:""}`;
@@ -437,6 +441,7 @@ function renderEditor(){
     $("fC").onsubmit=e=>{e.preventDefault();c.cargos.push({id:uid(),f:$("cF").value,d:$("cD").value.trim(),m:Math.round(+$("cM").value||0)});sv();renderList();renderEditor();toast("Cargo agregado")};
     E.querySelectorAll("[data-delc]").forEach(b=>b.onclick=()=>{if(!arm(b,"✓"))return;const x=c.cargos.splice(+b.dataset.delc,1)[0];if(x&&x.id&&!c._p)delMark(x.id);sv();renderList();renderEditor()});
   }
+  $("aMet").onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;const d=$("aD").value.replace(/^(Efectivo|SINPE|Transferencia|Tarjeta)( · )?/,"");$("aD").value=b.dataset.m+(d?" · "+d:"");$("aMet").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
   $("fA").onsubmit=e=>{e.preventDefault();const m=Math.round(+$("aM").value||0);if(m<=0)return;
     const a={id:"a"+uid(),f:today(),m,d:$("aD").value.trim(),por:ME.n||ME.u,fr:new Date().toISOString()};
     if(A||DIRECT()){c.abonos.push(a);saveDraft()}else{PENDS.push(Object.assign({cid:c.id},a));savePend()}
@@ -444,9 +449,9 @@ function renderEditor(){
     const bt=E.querySelector(`[data-rec="${a.id}"]`);if(bt){bt.style.background="#1FAF5A";bt.style.color="#fff"}};
   E.querySelectorAll("[data-rec]").forEach(b=>b.onclick=()=>{const x=clientAbonos(c).find(y=>y.a.id===b.dataset.rec);if(x)recibo(c,x.a);renderEditor()});
   E.querySelectorAll("[data-eda]").forEach(b=>b.onclick=()=>{const id=b.dataset.eda;const pe=PENDS.find(y=>y.id===id),a=pe||c.abonos.find(y=>y.id===id);if(!a)return;
-    modal("✏️ Corregir abono",`<p class="muted">Cliente: <b>${esc(c.n)}</b> · recibió ${esc(a.por||"")}</p><p class="muted">Fecha: <b>${fL(a.f)}</b> (no se puede cambiar)</p><div class="grid2"><div><label for="xM">Monto (${MON})</label><input id="xM" type="number" min="1" step="1" inputmode="numeric" value="${a.m}"></div></div><div><label for="xD">Descripción del pago</label><input id="xD" value="${esc(a.d)}"></div><p class="err" id="xE" hidden></p>`,'<button class="btn ok" id="xGo">💾 Guardar corrección</button>');
+    modal("✏️ Corregir abono",`<p class="muted">Cliente: <b>${esc(c.n)}</b> · recibió ${esc(a.por||"")}</p><p class="muted">Fecha: <b>${fL(a.f)}</b> (no se puede cambiar)</p><div class="grid2"><div><label for="xM">Monto (${MON})</label><input id="xM" type="number" min="1" step="1" inputmode="numeric" value="${a.m}"></div></div><div><label for="xD">Descripción del pago</label><input id="xD" value="${esc(a.d)}"></div>${isAdm()?`<div><label for="xP">¿Quién recibió el pago?</label><select id="xP">${USERS.map(u=>`<option ${(u.n||u.u)===a.por?"selected":""}>${esc(u.n||u.u)}</option>`).join("")}</select></div>`:""}<p class="err" id="xE" hidden></p>`,'<button class="btn ok" id="xGo">💾 Guardar corrección</button>');
     $("xGo").onclick=()=>{const m=Math.round(+$("xM").value||0),d=$("xD").value.trim();if(m<=0||!d){$("xE").textContent="Pon monto y descripción.";$("xE").hidden=false;return}
-      a.m=m;a.d=d;a.mt=Date.now();if(pe)savePend();else saveDraft();cerrar();toast(DIRECT()?"Abono corregido. Toca 💾 Guardar.":"Abono corregido.")}});
+      a.m=m;a.d=d;if($("xP"))a.por=$("xP").value;a.mt=Date.now();if(pe)savePend();else saveDraft();cerrar();toast(DIRECT()?"Abono corregido. Toca 💾 Guardar.":"Abono corregido.")}});
   E.querySelectorAll("[data-dela]").forEach(b=>b.onclick=()=>{if(!arm(b,"✓"))return;const id=b.dataset.dela;
     const i=PENDS.findIndex(y=>y.id===id);if(i>=0){PENDS.splice(i,1);savePend()}else{c.abonos=c.abonos.filter(y=>y.id!==id);delMark(id);saveDraft()}renderList();renderEditor()});
 }
@@ -499,9 +504,26 @@ function viejoAbn(){
 };
 
 // ---------- Hoja de cobros
+let cajaPer="hoy";
+const METS=[["Efectivo","💵",/efectivo|cash|contado/i],["SINPE","📱",/sinpe/i],["Transferencia","🏦",/transf|dep[oó]sito|banco/i],["Tarjeta","💳",/tarjeta|dat[aá]fono|pos\b/i]];
+const metodo=d=>{for(const[m,,re]of METS)if(re.test(d||""))return m;return"Otro"};
+function rangoDe(per){const d=new Date();if(per==="hoy")return[today(),today()];if(per==="ayer"){const a=new Date(d);a.setDate(a.getDate()-1);return[isoD(a),isoD(a)]}
+  if(per==="7"){const a=new Date(d);a.setDate(a.getDate()-6);return[isoD(a),today()]}if(per==="mes")return[isoD(new Date(d.getFullYear(),d.getMonth(),1)),today()];
+  if(per==="mesant")return[isoD(new Date(d.getFullYear(),d.getMonth()-1,1)),isoD(new Date(d.getFullYear(),d.getMonth(),0))];return["0000","9999"]}
+function cajaDraw(){if(!$("cjT"))return;const[i,f]=rangoDe(cajaPer),cols=[...METS.map(x=>x[0]),"Otro"],T={},tot={};
+  allC().forEach(c=>clientAbonos(c).forEach(({a})=>{if(a.f<i||a.f>f)return;const p=a.por||"—",m=metodo(a.d);T[p]=T[p]||{};T[p][m]=(T[p][m]||0)+a.m;tot[m]=(tot[m]||0)+a.m}));
+  const ps=Object.keys(T).sort((a,b)=>cols.reduce((s,m)=>s+(T[b][m]||0),0)-cols.reduce((s,m)=>s+(T[a][m]||0),0));
+  const usa=cols.filter(m=>tot[m]);const ic=m=>(METS.find(x=>x[0]===m)||[0,"❔"])[1];
+  $("cjT").innerHTML=ps.length?`<tr><th>Colaborador</th>${usa.map(m=>`<th class="n">${ic(m)} ${m}</th>`).join("")}<th class="n">Total</th></tr>`+ps.map(p=>`<tr><td><b>👤 ${esc(p)}</b></td>${usa.map(m=>`<td class="n">${T[p][m]?money(T[p][m]):'<span class="muted">—</span>'}</td>`).join("")}<td class="n g"><b>${money(cols.reduce((s,m)=>s+(T[p][m]||0),0))}</b></td></tr>`).join("")
+    +`<tr class="tot"><td><b>Total</b></td>${usa.map(m=>`<td class="n"><b>${money(tot[m])}</b></td>`).join("")}<td class="n g"><b>${money(usa.reduce((s,m)=>s+tot[m],0))}</b></td></tr>`:`<tr><td class="muted" style="padding:12px">No hay cobros en este periodo.</td></tr>`;
+  $("cjP").onclick=e=>{const b=e.target.closest("button");if(!b)return;cajaPer=b.dataset.p;$("cjP").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));cajaDraw()};
+  $("cjX").onclick=()=>{const l=[["Colaborador",...usa,"Total"]].concat(ps.map(p=>[p,...usa.map(m=>T[p][m]||0),cols.reduce((s,m)=>s+(T[p][m]||0),0)]));download("caja-"+cajaPer+"-"+today()+".csv",csv(l),"text/csv")};
+}
 function cobRender(){
   const opts='<option value="">Todos</option>'+USERS.map(u=>`<option>${esc(u.n||u.u)}</option>`).join("");
-  $("cobPage").innerHTML=`<div class="ctop"><h2 class="ptit">📒 Cobros y saldos por cliente</h2><button class="btn xl" id="cXls">⬇ Descargar en Excel</button></div><div class="panel" style="display:flex;flex-direction:column;gap:12px">
+  $("cobPage").innerHTML=(isAdm()?`<div class="panel caja"><div class="ctop"><h3 style="margin:0;font:800 1.2rem var(--display)">💰 Caja por colaborador <span class="muted" style="font:500 .8rem var(--body)">· solo la ves tú</span></h3><button class="btn xl small" id="cjX">⬇ Excel</button></div>
+    <div class="chips" id="cjP">${[["hoy","Hoy"],["ayer","Ayer"],["7","7 días"],["mes","Este mes"],["mesant","Mes pasado"],["todo","Todo"]].map(([k,l])=>`<button data-p="${k}" aria-pressed="${cajaPer===k}">${l}</button>`).join("")}</div>
+    <div class="scroll" style="max-height:none"><table class="tbl" id="cjT" style="min-width:640px"></table></div></div>`:"")+`<div class="ctop"><h2 class="ptit">📒 Cobros y saldos por cliente</h2><button class="btn xl" id="cXls">⬇ Descargar en Excel</button></div><div class="panel" style="display:flex;flex-direction:column;gap:12px">
    <div class="kk" id="cK"></div>
    <div class="grid2"><div><label for="cQ">Buscar</label><input id="cQ" type="search" placeholder="Nombre o teléfono…"></div>
     <div><label for="cPor">Cobrado por</label><select id="cPor">${opts}</select></div>
@@ -515,13 +537,14 @@ function cobRender(){
   const EL={r:"🔴 Atrasado",y:"🟡 Regular",g:"🟢 Al día",n:"⚪ Sin abonos",c:"✓ Cancelado"};
   const draw=()=>{const q=$("cQ").value.trim().toLowerCase(),qd=q.replace(/\D/g,""),por=$("cPor").value,o=$("cOrd").value;
     let all=allC().map(fila).filter(x=>(!q||String(x.c.n).toLowerCase().includes(q)||(qd.length>=3&&tel8(x.c.tel).includes(qd))));
-    if(por)all=all.filter(x=>clientAbonos(x.c).some(y=>y.a.por===por));
+    if(por)all=all.filter(x=>esDe(x.c,por)||clientAbonos(x.c).some(y=>y.a.por===por));
     const kp=all;vis=all.filter(x=>est==="todos"?true:est===""?x.s>0:x.e===est);
     vis.sort((a,b)=>o==="n"?String(a.c.n).localeCompare(String(b.c.n),"es"):o==="d"?(b.d??-1)-(a.d??-1):o==="u"?String(b.u?b.u.f:"").localeCompare(String(a.u?a.u.f:"")):b.s-a.s);
     const abP=por?kp.reduce((a,x)=>a+clientAbonos(x.c).filter(y=>y.a.por===por).reduce((s,y)=>s+y.a.m,0),0):kp.reduce((a,x)=>a+x.p,0);
     $("cK").innerHTML=`<div><b>${money(kp.reduce((a,x)=>a+Math.max(0,x.s),0))}</b><span>por cobrar</span></div><div><b>${money(abP)}</b><span>abonado${por?" por "+esc(por):" en total"}</span></div><div><b>${kp.filter(x=>x.s>0).length}</b><span>clientes con saldo</span></div><div><b>${kp.filter(x=>x.e==="r").length}</b><span>atrasados</span></div>`+(por?"":(()=>{const pc={};kp.forEach(x=>clientAbonos(x.c).forEach(({a})=>pc[a.por||"—"]=(pc[a.por||"—"]||0)+a.m));return Object.entries(pc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><b>${money(v)}</b><span>👤 recogió ${esc(k)}</span></div>`).join("")})());
     $("cT").innerHTML=`<tr><th>Cliente</th><th class="n">Cargos</th><th class="n">Abonado</th><th class="n">Saldo</th><th>Último abono</th><th class="n">Días</th><th>Estado</th></tr>`+(vis.length?vis.map((x,i)=>`<tr><td><a data-i="${i}">${esc(x.c.n||"Sin nombre")}</a><br><span class="muted">${esc(fTel(x.c.tel))} · ${x.n} abono${x.n===1?"":"s"}${(x.c.asig||[]).length?" · 👤 "+esc(x.c.asig.map(nomU).join(", ")):""}</span></td><td class="n">${money(x.t)}</td><td class="n g">${money(x.p)}</td><td class="n"><b>${money(Math.max(0,x.s))}</b></td><td>${x.u?`${fL(x.u.f)} · <b class="g">${money(x.u.m)}</b><br><span class="muted">${esc(x.u.d||"")}${x.u.por?" · "+esc(x.u.por):""}</span>`:'<span class="muted">—</span>'}</td><td class="n">${x.d??"—"}</td><td><span class="est ${x.e}">${EL[x.e]}</span></td></tr>`).join("")+`<tr><td><b>Total (${vis.length})</b></td><td class="n"><b>${money(vis.reduce((a,x)=>a+x.t,0))}</b></td><td class="n g"><b>${money(vis.reduce((a,x)=>a+x.p,0))}</b></td><td class="n"><b>${money(vis.reduce((a,x)=>a+Math.max(0,x.s),0))}</b></td><td colspan="3"></td></tr>`:'<tr><td class="muted" style="padding:14px">No hay clientes con ese filtro.</td></tr>');
   };
+  cajaDraw();
   $("cT").onclick=e=>{const a=e.target.closest("[data-i]");if(!a)return;cur=vis[+a.dataset.i].c;location.hash="clientes";$("layout").classList.add("editing");window.scrollTo(0,0)};
   $("cEst").onclick=e=>{const b=e.target.closest("button");if(!b)return;est=b.dataset.e;$("cEst").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));draw()};
   $("cQ").oninput=$("cPor").onchange=$("cOrd").onchange=draw;
@@ -541,20 +564,22 @@ const ini=s=>String(s||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("")
 function abonar(c,m,d){const a={id:"a"+uid(),f:today(),m,d,por:ME.n||ME.u,fr:new Date().toISOString()};
   if(isAdm()||DIRECT()){c.abonos.push(a);saveDraft()}else{PENDS.push(Object.assign({cid:c.id},a));savePend()}return a}
 function hoyMio(){let t=0,n=0;const yo=ME.n||ME.u;allC().forEach(c=>clientAbonos(c).forEach(({a})=>{if(a.f===today()&&a.por===yo){t+=a.m;n++}}));return{t,n}}
-let cbrQ="";
+let cbrQ="",cbrMios=false;
 function cbrRender(){
   const P=$("cbrPage"),{t,n}=hoyMio(),hr=new Date().getHours(),sal=hr<12?"Buenos días":hr<19?"Buenas tardes":"Buenas noches";
   P.innerHTML=`<div class="cbh"><div><p class="cbs">${sal},</p><h2>${esc(ME.n||ME.u)} 👋</h2></div>
     <div class="cbk"><span>Hoy cobraste</span><b>${money(t)}</b><span>${n} cobro${n===1?"":"s"}</span></div></div>
    <input id="cbQ" class="cbq" type="search" placeholder="🔍 Buscar cliente por nombre o teléfono" value="${esc(cbrQ)}" autocomplete="off">
+   ${isAdm()?"":`<div class="chips" id="cbF"><button data-f="" aria-pressed="${!cbrMios}">👥 Todos los clientes</button><button data-f="1" aria-pressed="${cbrMios}">⭐ Mis asignados</button></div>`}
    <div class="cbg" id="cbG"></div>
    <div class="cbsheet" id="cbS" hidden></div>`;
   const draw=()=>{const q=cbrQ.trim().toLowerCase(),qd=q.replace(/\D/g,"");
-    const L=misC().filter(c=>!q||String(c.n).toLowerCase().includes(q)||(qd.length>=3&&tel8(c.tel).includes(qd))).map(c=>({c,...totals(c)})).sort((a,b)=>(b.s>0)-(a.s>0)||String(a.c.n).localeCompare(String(b.c.n),"es"));
+    const L=misC().filter(c=>!cbrMios||esMio(c)).filter(c=>!q||String(c.n).toLowerCase().includes(q)||(qd.length>=3&&tel8(c.tel).includes(qd))).map(c=>({c,...totals(c)})).sort((a,b)=>(esMio(b.c)-esMio(a.c))||(b.s>0)-(a.s>0)||String(a.c.n).localeCompare(String(b.c.n),"es"));
     $("cbG").innerHTML=L.length?L.map((x,i)=>{const u=clientAbonos(x.c).map(y=>y.a).sort((a,b)=>String(b.f).localeCompare(String(a.f))||String(b.fr).localeCompare(String(a.fr)))[0];const hoy=clientAbonos(x.c).some(y=>y.a.f===today());
-      return`<button class="cbc ${x.s<=0?"ok":""}" data-i="${i}"><span class="av" style="background:${colDe(x.c.n)}">${esc(ini(x.c.n))}</span><span class="cbn"><b>${esc(x.c.n)}</b><small>${esc(fTel(x.c.tel))}${hoy?" · ✅ pagó hoy":u?" · último "+fL(u.f):""}</small></span><span class="cbv"><small>${x.s<=0?"Al día":"Debe"}</small><b>${x.s<=0?"✓":money(x.s)}</b></span></button>`}).join(""):`<p class="muted" style="padding:20px;text-align:center">${q?"Ningún cliente coincide.":"Todavía no tienes clientes."}</p>`;
+      return`<button class="cbc ${x.s<=0?"ok":""}" data-i="${i}"><span class="av" style="background:${colDe(x.c.n)}">${esc(ini(x.c.n))}</span><span class="cbn"><b>${esMio(x.c)?"⭐ ":""}${esc(x.c.n)}</b><small>${esc(fTel(x.c.tel))}${hoy?" · ✅ pagó hoy":u?" · último "+fL(u.f):""}</small></span><span class="cbv"><small>${x.s<=0?"Al día":"Debe"}</small><b>${x.s<=0?"✓":money(x.s)}</b></span></button>`}).join(""):`<p class="muted" style="padding:20px;text-align:center">${q?"Ningún cliente coincide.":"Todavía no tienes clientes."}</p>`;
     $("cbG").onclick=e=>{const b=e.target.closest(".cbc");if(b)hoja(L[+b.dataset.i].c)}};
-  $("cbQ").oninput=e=>{cbrQ=e.target.value;draw()};draw();
+  $("cbQ").oninput=e=>{cbrQ=e.target.value;draw()};
+  if($("cbF"))$("cbF").onclick=e=>{const b=e.target.closest("button");if(!b)return;cbrMios=!!b.dataset.f;$("cbF").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));draw()};draw();
 }
 function hoja(c){
   const S=$("cbS"),{s}=totals(c),ult=clientAbonos(c).map(y=>y.a).sort((a,b)=>String(b.f).localeCompare(String(a.f))||String(b.fr).localeCompare(String(a.fr)))[0];
@@ -599,7 +624,7 @@ function regRender(){
   const prev={q:$("rgQ")?$("rgQ").value:"",por:$("rgPor")?$("rgPor").value:"",de:$("rgDe")?$("rgDe").value:today(),a:$("rgA")?$("rgA").value:today()};
   P.innerHTML=`<div class="ctop"><h2 class="ptit">🧾 Registro de abonos</h2><button class="btn xl" id="rgX">⬇ Descargar en Excel</button></div>
    <div class="panel" style="display:flex;flex-direction:column;gap:12px">
-    <p class="muted">Cada rebajo de todos: fecha, hora, cliente, quién lo recibió, abono y el saldo que quedó. Elige un colaborador para ver solo lo suyo. Con 📲 le mandas el recibo al cliente por WhatsApp.</p>
+    <p class="muted">Cada rebajo de todos: fecha, hora, cliente, quién lo recibió, abono y el saldo que quedó. Al elegir un colaborador ves lo que él cobró y los abonos de sus clientes asignados. Con 📲 le mandas el recibo al cliente por WhatsApp.</p>
     <div class="chips" id="rgP">${[["hoy","Hoy"],["ayer","Ayer"],["7","7 días"],["mes","Este mes"],["mesant","Mes pasado"],["todo","Todo"],["rango","📅 Fechas"]].map(([k,l])=>`<button data-p="${k}" aria-pressed="${regPer===k}">${l}</button>`).join("")}</div>
     <div class="grid2">${regPer==="rango"?`<div><label for="rgDe">Desde</label><input type="date" id="rgDe" value="${esc(prev.de)}"></div><div><label for="rgA">Hasta</label><input type="date" id="rgA" value="${esc(prev.a)}"></div>`:""}
      <div><label for="rgQ">Cliente</label><input id="rgQ" type="search" placeholder="Nombre o teléfono…" value="${esc(prev.q)}"></div>
@@ -611,7 +636,7 @@ function regRender(){
     if(regPer==="mesant")return[isoD(new Date(d.getFullYear(),d.getMonth()-1,1)),isoD(new Date(d.getFullYear(),d.getMonth(),0))];if(regPer==="rango")return[$("rgDe").value||"0000",$("rgA").value||"9999"];return["0000","9999"]};
   let vis=[];
   const draw=()=>{const[i,f]=rango(),q=$("rgQ").value.trim().toLowerCase(),qd=q.replace(/\D/g,""),por=$("rgPor").value.replace(/ \(yo\)$/,"");vis=[];
-    allC().forEach(c=>{const L=ledger(c);clientAbonos(c).forEach(({a,pend})=>{if(a.f>=i&&a.f<=f&&(!por||a.por===por)&&(!q||String(c.n).toLowerCase().includes(q)||(qd.length>=3&&tel8(c.tel).includes(qd)))){const l=L.find(m=>m.id===a.id);vis.push({c,a,pend,s:l?l.s:0})}})});
+    allC().forEach(c=>{const L=ledger(c);clientAbonos(c).forEach(({a,pend})=>{if(a.f>=i&&a.f<=f&&(!por||a.por===por||esDe(c,por))&&(!q||String(c.n).toLowerCase().includes(q)||(qd.length>=3&&tel8(c.tel).includes(qd)))){const l=L.find(m=>m.id===a.id);vis.push({c,a,pend,s:l?l.s:0})}})});
     vis.sort((x,y)=>String(y.a.f).localeCompare(String(x.a.f))||String(y.a.fr).localeCompare(String(x.a.fr)));
     const tot=vis.reduce((s,x)=>s+x.a.m,0),pc={};vis.forEach(x=>pc[x.a.por||"—"]=(pc[x.a.por||"—"]||0)+x.a.m);
     $("rgK").innerHTML=`<div><b>${money(tot)}</b><span>${vis.length} abono${vis.length===1?"":"s"}</span></div><div><b>${new Set(vis.map(x=>x.c.id)).size}</b><span>clientes</span></div>`+(!por?Object.entries(pc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><b>${money(v)}</b><span>${esc(k)}</span></div>`).join(""):"");
@@ -696,7 +721,7 @@ $("bUsr").onclick=()=>{
 
 // ---------- Asignar clientes a un cobrador
 function asignar(u){
-  modal("📋 Clientes de "+(u.n||u.u),`<p class="muted">Marca los clientes que le toca cobrar a <b>${esc(u.n||u.u)}</b>. Él solo verá esos clientes (y los que él agregue).</p>
+  modal("📋 Clientes de "+(u.n||u.u),`<p class="muted">Marca los clientes que le toca cobrar a <b>${esc(u.n||u.u)}</b>. Le salen primero y con ⭐ (igual puede ver a todos los clientes).</p>
    <input id="asQ" type="search" placeholder="Buscar cliente…"><div class="kk"><div><b id="asN">0</b><span>asignados</span></div></div>
    <div class="btns"><button type="button" class="btn ghost small" id="asT">Marcar todos los que se ven</button><button type="button" class="btn ghost small" id="asX">Desmarcar todos</button></div>
    <div class="scroll" id="asL" style="max-height:50vh;padding:4px"></div>`,'<button class="btn main" id="asOk">✓ Listo</button>');
@@ -743,7 +768,7 @@ function mezclar(L,R){
   return Object.assign({},R,L,{neg:S.neg,wa:S.wa,gh:S.gh,gtok:S.gtok,smt:S.smt,cliSal:R.cliSal||L.cliSal,clientes:cl,del:[...del],enviados:[...new Set([...(L.enviados||[]),...(R.enviados||[])])]});
 }
 function mezclarU(L,R,del){const m=new Map();(R||[]).forEach(u=>m.set(u.u,u));(L||[]).forEach(u=>{const r=m.get(u.u);if(!r||(u.mt||0)>=(r.mt||0))m.set(u.u,u)});return[...m.values()].filter(u=>!del.includes("u:"+u.u+":"+u.sal))}
-function botones(){document.querySelectorAll(".adm").forEach(e=>e.hidden=!isAdm());document.querySelectorAll(".cob").forEach(e=>e.hidden=isAdm()||DIRECT());$("bSave").hidden=!(DIRECT()||isAdm());$("bPub").hidden=true}
+function botones(){if($("filMios"))$("filMios").hidden=$("filMios").disabled=isAdm();document.querySelectorAll(".adm").forEach(e=>e.hidden=!isAdm());document.querySelectorAll(".cob").forEach(e=>e.hidden=isAdm()||DIRECT());$("bSave").hidden=!(DIRECT()||isAdm());$("bPub").hidden=true}
 let guardando=false;
 async function sincronizar(silencio){
   if(!DIRECT())return;
