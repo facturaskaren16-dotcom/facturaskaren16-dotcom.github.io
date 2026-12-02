@@ -165,12 +165,13 @@ pre.msg{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);b
 </div>
 <div class="toast" id="toast" hidden></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
 <script>document.write('<script src="datos.js?v='+Date.now()+'"><\/script>')</script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
 const ENC=new TextEncoder(),DEC=new TextDecoder();
-const DRAFT="kc-borrador",SES="kc-sesion",PEND="kc-pend-",TPLK="kc-recibo3";
+const DRAFT="kc-borrador",SES="kc-sesion",PEND="kc-pend-",TPLK="kc-recibo4";
 const PUB=window.DATOS||null;
 const MON="₡";
 const money=n=>MON+Math.round(+n||0).toLocaleString("es-CR");
@@ -213,8 +214,10 @@ async function codKey(code,sal){const base=await crypto.subtle.importKey("raw",E
   return{id:[...bits.slice(0,12)].map(x=>x.toString(16).padStart(2,"0")).join(""),key:await importAes(bits.slice(16,48))}}
 const b64u=u=>b64(u).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 function enlace(c){const L=ledger(c),{t,p,s}=totals(c);
-  const o={g:DB.neg||"",n:c.n||"",a:new Date().toISOString(),t,p,s,x:Math.max(0,L.length-20),w:DB.wa||"",m:L.slice(-20).map(m=>[m.f,m.d,m.car||0,m.ab||0,m.por||"",m.fr?horaDe({fr:m.fr}):""])};
-  return site()+"/cuenta.html#d"+b64u(ENC.encode(JSON.stringify(o)))}
+  const hh=fr=>{const d=new Date(fr);return isNaN(d)?"":p2(d.getHours())+p2(d.getMinutes())};
+  const o=[DB.neg||"",String(c.n||"").split(/\s+/)[0],Math.round(Date.now()/6e4),t,p,s,Math.max(0,L.length-8),DB.wa||"",L.slice(-8).map(m=>[m.f.replace(/-/g,"").slice(2),m.d,m.car||m.ab*-1||0,m.por||"",m.fr?hh(m.fr):""])];
+  const j=JSON.stringify(o);
+  return site()+"/cuenta.html#"+(window.LZString?"z"+LZString.compressToEncodedURIComponent(j):"d"+b64u(ENC.encode(j)))}
 async function makeUser(u,n,rol,pass){const sal=b64(rnd(16));return{mt:Date.now(),u:normU(u),n:n.trim(),rol,sal,w:await aesEnc(await passKey(pass,sal),b64(DKraw))}}
 
 // ---------- Estado
@@ -308,7 +311,7 @@ function codeForTel(t,except){const x=tel8(t);if(!x)return null;const o=allC().f
 $("newC").onclick=()=>{const c={id:"c"+uid(),n:"",tel:"",ced:"",nota:"",code:newCode(),cargos:[],abonos:[],creado:today(),por:ME.n||ME.u};if(!isAdm())c.asig=[ME.u];if(isAdm()||DIRECT()){c.cre=ME.u;c.mt=Date.now();if(!isAdm())c._nv=1;DB.clientes.push(c);saveDraft()}else{c._p=true;PCLI.push(c);savePend()}cur=c;renderList();renderEditor();$("layout").classList.add("editing");window.scrollTo(0,0);setTimeout(()=>$("eN")&&$("eN").focus(),30)};
 
 // ---------- Recibo por WhatsApp
-const TPL_DEF="Hola {nombre}, en {negocio} recibimos tu abono ✅\nMira el detalle de tu cuenta aquí:\n{enlace}";
+const TPL_DEF="Hola {nombre}, tu estado de cuenta: {enlace}";
 function horaDe(a){if(!a.fr)return"";const d=new Date(a.fr);return isNaN(d)?"":d.toLocaleTimeString("es-CR",{hour:"numeric",minute:"2-digit"})}
 function saldoTras(c,a){const l=ledger(c).find(m=>m.id===a.id);return l?l.s:Math.max(0,totals(c).s)}
 function recibo(c,a){
@@ -319,7 +322,7 @@ function recibo(c,a){
   const k=a.id;if(!DB.enviados.includes(k)&&(isAdm()||DIRECT())){DB.enviados.push(k);saveDraft()}
 }
 function saldoWa(c){const t=tel8(c.tel);if(!t)return toast("Este cliente no tiene teléfono");
-  const msg=`Hola ${String(c.n||"").trim().split(/\s+/)[0]}, en ${DB.neg||"nuestro negocio"} puedes ver el detalle de tu cuenta aquí:\n${enlace(c)}\n\nNo compartas este enlace.`;
+  const msg=`Hola ${String(c.n||"").trim().split(/\s+/)[0]}, tu estado de cuenta: ${enlace(c)}`;
   window.open("https://wa.me/506"+t+"?text="+encodeURIComponent(msg),"_blank","noopener")}
 
 // ---------- Ficha del cliente
@@ -653,15 +656,14 @@ $("bSave").onclick=()=>guardar(false);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&DB&&DIRECT()&&!dirty&&!guardando)sincronizar(true)});
 setInterval(()=>{if(DB&&DIRECT()&&!dirty&&!guardando&&$("modal").hidden&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||""))sincronizar(true)},60000);
 function conectar(){
-  modal("💾 Conectar el botón Guardar (una sola vez)",`<p class="muted">Para que 💾 Guardar funcione solo, el programa necesita una <b>llave de GitHub</b>. Se hace una vez y ya.</p>
-   <ol><li>Abre la cuenta de GitHub <b>facturaskaren16-dotcom</b> y toca <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener"><b>Crear llave</b></a>.</li>
-   <li><b>Token name:</b> programa · <b>Expiration:</b> la más lejana (o <b>No expiration</b>).</li>
-   <li><b>Repository access:</b> <b>Only select repositories</b> → <b>${esc(ghUser()||"tu-usuario")}.github.io</b>.</li>
-   <li><b>Permissions → Add permissions → Contents</b> → <b>Read and write</b>.</li>
-   <li>Toca <b>Generate token</b>, copia la llave (empieza con <code>github_pat_</code>) y pégala aquí:</li></ol>
-   <input id="kTok" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><p class="err" id="kTE" hidden></p>
+  modal("💾 Conectar el botón Guardar (una sola vez)",`<p class="muted">Se hace <b>una sola vez</b>. Usa la cuenta de GitHub <b>facturaskaren16-dotcom</b>.</p>
+   <ol><li>Toca este botón: <a class="btn ok small" href="https://github.com/settings/tokens/new?scopes=public_repo&description=programa-cobros" target="_blank" rel="noopener">🔑 Crear llave en GitHub</a></li>
+   <li>En <b>Expiration</b> elige <b>No expiration</b>.</li>
+   <li>Baja hasta el final y toca el botón verde <b>Generate token</b>.</li>
+   <li>Copia la llave (empieza con <code>ghp_</code>) y pégala aquí:</li></ol>
+   <input id="kTok" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_…"><p class="err" id="kTE" hidden></p>
    ${ghUser()?"":'<div><label for="kGh">Tu usuario de GitHub</label><input id="kGh" autocapitalize="none"></div>'}`,'<button class="btn ok" id="kCon">Conectar y guardar</button>');
-  $("kCon").onclick=()=>{const tk=$("kTok").value.trim();if(!/^(github_pat_|ghp_)/.test(tk)){$("kTE").textContent="Pega la llave completa: empieza con github_pat_";$("kTE").hidden=false;return}
+  $("kCon").onclick=()=>{const tk=$("kTok").value.trim();if(!/^(github_pat_|ghp_)/.test(tk)){$("kTE").textContent="Pega la llave completa: empieza con ghp_";$("kTE").hidden=false;return}
     if($("kGh"))DB.gh=$("kGh").value.trim();DB.gtok=tk;DB.smt=Date.now();cerrar();botones();saveDraft();guardar(false)};
 }
 window.addEventListener("beforeunload",e=>{if(DIRECT()&&dirty){e.preventDefault();e.returnValue=""}});

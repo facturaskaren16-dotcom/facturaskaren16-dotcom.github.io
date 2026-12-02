@@ -39,6 +39,7 @@ input{width:100%;padding:12px;border:1px solid var(--line);border-radius:11px;ba
   <div id="out" hidden></div>
   <div style="text-align:center"><a class="btn wa" id="wa" target="_blank" rel="noopener" hidden>💬 Escribir por WhatsApp</a></div>
 </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
 <script>document.write('<script src="datos.js?v='+Date.now()+'"><\/script>')</script>
 <script>
 {
@@ -83,7 +84,10 @@ function showD(o){
   $("out").hidden=false;$("f").hidden=true;$("carga").hidden=true;
 }
 const H=location.hash.slice(1);
-if(H[0]==="d"&&H.length>20){try{const b=H.slice(1).replace(/-/g,"+").replace(/_/g,"/");showD(JSON.parse(DEC.decode(unb64(b+"===".slice(0,(4-b.length%4)%4)))))}catch(e){$("carga").textContent="Este enlace está incompleto. Pide que te lo envíen otra vez."}}
+function v2(a){const f=x=>"20"+x.slice(0,2)+"-"+x.slice(2,4)+"-"+x.slice(4,6),h=x=>{if(!x)return"";const d=new Date();d.setHours(+x.slice(0,2),+x.slice(2,4));return d.toLocaleTimeString("es-CR",{hour:"numeric",minute:"2-digit"})};
+  return{g:a[0],n:a[1],a:new Date(a[2]*6e4).toISOString(),t:a[3],p:a[4],s:a[5],x:a[6],w:a[7],m:a[8].map(m=>[f(m[0]),m[1],m[2]>0?m[2]:0,m[2]<0?-m[2]:0,m[3],h(m[4])])}}
+if(H[0]==="z"&&H.length>10){try{const j=LZString.decompressFromEncodedURIComponent(H.slice(1));showD(v2(JSON.parse(j)))}catch(e){$("carga").textContent="Este enlace está incompleto. Pide que te lo envíen otra vez."}}
+else if(H[0]==="d"&&H.length>20){try{const b=H.slice(1).replace(/-/g,"+").replace(/_/g,"/");const o=JSON.parse(DEC.decode(unb64(b+"===".slice(0,(4-b.length%4)%4))));showD(Array.isArray(o)?v2(o):o)}catch(e){$("carga").textContent="Este enlace está incompleto. Pide que te lo envíen otra vez."}}
 else if(!D){$("carga").textContent="Pide tu enlace por WhatsApp para ver tu cuenta."}
 else{
   if(D.neg){$("neg").textContent=D.neg;document.title="Mi cuenta · "+D.neg}
