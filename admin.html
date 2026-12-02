@@ -258,8 +258,11 @@ async function entrar(user,pass){
 async function abrir(raw,uname,src){
   DKraw=raw;DK=await importAes(raw);USERS=src.users.slice();DB=await aesDec(DK,src.db);
   DB.clientes=DB.clientes||[];DB.enviados=DB.enviados||[];
+  let juntado=false;
+  if(!src.draft){const d=readDraft();if(d&&d.d){try{const L=await aesDec(DK,d.d);const antes=JSON.stringify(DB.clientes);
+    DB=mezclar(L,DB);USERS=mezclarU(d.users||[],USERS,DB.del||[]);juntado=JSON.stringify(DB.clientes)!==antes}catch(e){}}}
   ME=USERS.find(x=>x.u===uname);if(!ME)throw new Error("Este usuario ya no existe.");
-  dirty=src.draft;
+  dirty=src.draft||juntado;
   PENDS=[];PCLI=[];const pe=sget(localStorage,PEND+ME.u);if(pe){try{const o=await aesDec(DK,pe);if(Array.isArray(o))PENDS=o;else{PENDS=o.ab||[];PCLI=o.cli||[]}}catch(e){PENDS=[];PCLI=[]}}
   const ya=new Set(),cids=new Set(DB.clientes.map(c=>c.id));DB.clientes.forEach(c=>(c.abonos||[]).forEach(a=>ya.add(a.id)));
   const antes=PENDS.length+PCLI.length;PENDS=PENDS.filter(p=>!ya.has(p.id));PCLI=PCLI.filter(c=>!cids.has(c.id));PCLI.forEach(c=>c._p=true);if(PENDS.length+PCLI.length!==antes)savePend();
@@ -271,6 +274,7 @@ async function abrir(raw,uname,src){
   $("bNeg").firstChild.textContent=DB.neg||"Cuentas";$("bUser").textContent=`${ME.n||ME.u} · ${isAdm()?"Administradora":"Cobrador"}`;
   document.title=(DB.neg||"Cuentas")+" · Administrar";
   setStatus();updEnv();cur=null;route();
+  if(juntado){saveDraft();toast("Se juntaron datos que estaban guardados en este equipo")}
   if(DIRECT())sincronizar(true);
 }
 $("gShow").onchange=e=>$("gPass").type=e.target.checked?"text":"password";
